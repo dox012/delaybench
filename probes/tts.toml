@@ -1,0 +1,62 @@
+# DelayBench TTS probe manifest.
+# Text is sent as one text event; latency is measured from that send until
+# the first audible PCM is available.
+
+[defaults]
+language = "zh"
+
+[[probe]]
+id = "tts_short_01"
+category = "short"
+language = "zh"
+text = "你好。"
+notes = "Two-character greeting; shortest useful first-audio probe."
+
+[[probe]]
+id = "tts_short_02"
+category = "short"
+language = "zh"
+text = "好的，马上开始。"
+notes = "Short clause with early comma."
+
+[[probe]]
+id = "tts_daily_01"
+category = "daily"
+language = "zh"
+text = "今天天气不错，适合出去走走。"
+notes = "Everyday sentence with a comma."
+
+[[probe]]
+id = "tts_daily_02"
+category = "daily"
+language = "zh"
+text = "请帮我打开计算器，然后按一下八。"
+notes = "Action request; early clause before a comma."
+
+[[probe]]
+id = "tts_long_clause_01"
+category = "long_clause"
+language = "zh"
+text = "我先帮你查一下今天的日程，如果时间来得及，再提醒你准备下午的会议。"
+notes = "Longer multi-clause sentence."
+
+[[probe]]
+id = "tts_story_01"
+category = "story"
+language = "zh"
+text = "从前有一只小狐狸，住在一片安静的森林里。它每天都会沿着小溪散步，看看今天有没有新的朋友。"
+notes = "Multi-sentence story; tests total stream time and RTF."
+
+[[probe]]
+id = "tts_mixed_01"
+category = "mixed"
+language = "zh"
+text = "请把第 3 个窗口最小化，然后打开 GitHub 上的项目页面。"
+notes = "Digits, Latin letters and Chinese in one sentence."
+
+[[probe]]
+id = "tts_question_01"
+category = "question"
+language = "zh"
+text = "你需要我现在就帮你处理，还是等一会儿再说？"
+notes = "Question with two clauses."

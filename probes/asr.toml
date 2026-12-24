@@ -1,0 +1,105 @@
+# DelayBench ASR probe manifest.
+# Audio files live under probes/audio/asr by default. They can be replaced
+# with human recordings of the same sentences; keep the audio field in sync.
+
+[defaults]
+language = "zh"
+voice = "Microsoft Huihui Desktop"
+
+[[probe]]
+id = "asr_zh_short_01"
+category = "short"
+language = "zh"
+expected = "你好。"
+audio = "asr_zh_short_01.wav"
+notes = "Very short greeting; lower bound for endpointing and upload overhead."
+
+[[probe]]
+id = "asr_zh_short_02"
+category = "short"
+language = "zh"
+expected = "打开计算器。"
+audio = "asr_zh_short_02.wav"
+notes = "Short command with four characters."
+
+[[probe]]
+id = "asr_zh_short_03"
+category = "short"
+language = "zh"
+expected = "今天星期几？"
+audio = "asr_zh_short_03.wav"
+notes = "Short question."
+
+[[probe]]
+id = "asr_zh_daily_01"
+category = "daily"
+language = "zh"
+expected = "请帮我打开浏览器，然后搜索今天的新闻。"
+audio = "asr_zh_daily_01.wav"
+notes = "Everyday command with a comma pause."
+
+[[probe]]
+id = "asr_zh_daily_02"
+category = "daily"
+language = "zh"
+expected = "把音量调小一点，谢谢。"
+audio = "asr_zh_daily_02.wav"
+notes = "Short everyday request."
+
+[[probe]]
+id = "asr_zh_pause_01"
+category = "pause"
+language = "zh"
+expected = "我想查一下，明天的天气怎么样？"
+audio = "asr_zh_pause_01.wav"
+notes = "Clause boundary in the middle; exposes pause sensitivity."
+
+[[probe]]
+id = "asr_zh_long_01"
+category = "long"
+language = "zh"
+expected = "如果今天下午的会议推迟到三点，请提前十分钟提醒我，并把桌面上的文件整理好。"
+audio = "asr_zh_long_01.wav"
+notes = "Long sentence; shows how latency scales with audio duration."
+
+[[probe]]
+id = "asr_zh_digits_01"
+category = "mixed"
+language = "zh"
+expected = "请把第三页的第五行复制下来。"
+audio = "asr_zh_digits_01.wav"
+notes = "Chinese ordinals; catches number formatting differences."
+
+[[probe]]
+id = "asr_zh_daily_03"
+category = "daily"
+language = "zh"
+expected = "帮我查一下附近的咖啡店，然后把地址发到手机上。"
+audio = "asr_zh_daily_03.wav"
+notes = "Medium-long everyday request with a comma; fills the 3-5s band."
+
+[[probe]]
+id = "asr_zh_long_02"
+category = "long"
+language = "zh"
+expected = "请帮我检查一下今天的日程，如果有冲突就提醒我。"
+audio = "asr_zh_long_02.wav"
+notes = "Second long utterance so the 5s+ band has more than one probe."
+
+[[probe]]
+id = "asr_en_short_01"
+category = "short"
+language = "en"
+expected = "Please open the calculator."
+audio = "asr_en_short_01.wav"
+voice = "Microsoft Zira Desktop"
+notes = "English short utterance."
+
+[[probe]]
+id = "asr_en_daily_01"
+category = "daily"
+language = "en"
+expected = "Please open the browser and search for today's news."
+audio = "asr_en_daily_01.wav"
+voice = "Microsoft Zira Desktop"
+notes = "English everyday request."
