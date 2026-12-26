@@ -106,6 +106,7 @@ The `tools/` pipeline covers 26 streaming configurations and 26 offline baseline
 - `tools/cuda_env.py` — CUDA/cuDNN DLL loader for the CUDA sherpa-onnx wheel on Windows
 - `tools/build_leaderboard.py` — builds `leaderboard.html` and `docs/index.html`
 - `tools/compare_gpu_cpu.py` — CPU-vs-GPU comparison report (`results/gpu_vs_cpu.md`)
+- [`MODELS.md`](MODELS.md) — generated list of every tested model with its source link (also linked from the leaderboard model names)
 
 Headline findings (synthetic 10 zh + 2 en probes, one local run):
 
