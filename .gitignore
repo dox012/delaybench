@@ -1,4 +1,5 @@
 .venv/
+.claude/
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -7,5 +8,10 @@ build/
 dist/
 results/*.json
 results/*.md
+results/oss/
+results/oss_offline/
+results/oss_cuda/
+results/oss_offline_cuda/
 .env
 credentials.json
+models/

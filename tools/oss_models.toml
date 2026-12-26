@@ -1,0 +1,547 @@
+# Open-source streaming ASR models for the DelayBench OSS leaderboard.
+# Files are downloaded from the HuggingFace mirror (hf-mirror.com) into models/
+# (gitignored). Each [[model]] is one runnable configuration.
+#
+# kind:
+#   transducer      -> sherpa_onnx.OnlineRecognizer.from_transducer
+#   paraformer      -> sherpa_onnx.OnlineRecognizer.from_paraformer
+#   zipformer2_ctc  -> sherpa_onnx.OnlineRecognizer.from_zipformer2_ctc
+# langs: probe languages the model is scored on ("zh" and/or "en").
+
+# ---------------------------------------------------------------------------
+# Local models already on disk (X-ASR-zh-en, fp32 ONNX)
+# ---------------------------------------------------------------------------
+[[model]]
+id = "x-asr-160ms"
+name = "X-ASR zh-en (160ms chunk)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+model_type = "zipformer2"
+chunk_ms = 160
+dir = "models/x-asr/chunk-160ms-model"
+tokens = "tokens.txt"
+encoder = "encoder-160ms.onnx"
+decoder = "decoder-160ms.onnx"
+joiner = "joiner-160ms.onnx"
+notes = "Apache-2.0 Zipformer2 transducer, ~160M params, 160ms chunk, fp32 ONNX"
+source = "https://huggingface.co/GilgameshWind/X-ASR-zh-en"
+
+[[model]]
+id = "x-asr-480ms"
+name = "X-ASR zh-en (480ms chunk)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+model_type = "zipformer2"
+chunk_ms = 480
+dir = "models/x-asr/chunk-480ms-model"
+tokens = "tokens.txt"
+encoder = "encoder-480ms.onnx"
+decoder = "decoder-480ms.onnx"
+joiner = "joiner-480ms.onnx"
+notes = "Apache-2.0 Zipformer2 transducer, ~160M params, 480ms chunk, fp32 ONNX"
+source = "https://huggingface.co/GilgameshWind/X-ASR-zh-en"
+repo = "GilgameshWind/X-ASR-zh-en"
+[model.files]
+"tokens.txt" = "deployment/models/chunk-480ms-model/tokens.txt"
+"decoder-480ms.onnx" = "deployment/models/chunk-480ms-model/decoder-480ms.onnx"
+"joiner-480ms.onnx" = "deployment/models/chunk-480ms-model/joiner-480ms.onnx"
+"encoder-480ms.onnx" = "deployment/models/chunk-480ms-model/encoder-480ms.onnx"
+[model.sha256]
+"encoder-480ms.onnx" = "0c3454033d249081df124ddcd7adaf3deca07d0b999b26f2ee5d2475d37abc74"
+
+[[model]]
+id = "x-asr-960ms"
+name = "X-ASR zh-en (960ms chunk)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+model_type = "zipformer2"
+chunk_ms = 960
+dir = "models/x-asr/chunk-960ms-model"
+tokens = "tokens.txt"
+encoder = "encoder-960ms.onnx"
+decoder = "decoder-960ms.onnx"
+joiner = "joiner-960ms.onnx"
+notes = "Apache-2.0 Zipformer2 transducer, ~160M params, 960ms chunk, fp32 ONNX"
+source = "https://huggingface.co/GilgameshWind/X-ASR-zh-en"
+repo = "GilgameshWind/X-ASR-zh-en"
+[model.files]
+"tokens.txt" = "deployment/models/chunk-960ms-model/tokens.txt"
+"decoder-960ms.onnx" = "deployment/models/chunk-960ms-model/decoder-960ms.onnx"
+"joiner-960ms.onnx" = "deployment/models/chunk-960ms-model/joiner-960ms.onnx"
+"encoder-960ms.onnx" = "deployment/models/chunk-960ms-model/encoder-960ms.onnx"
+[model.sha256]
+"encoder-960ms.onnx" = "dd9484b7c34c951495f3420f26f9f2ab706e748bc087cd14dfe0b90d3156264f"
+
+# ---------------------------------------------------------------------------
+# sherpa-onnx streaming Zipformer / Conformer / Paraformer (int8)
+# ---------------------------------------------------------------------------
+[[model]]
+id = "zipformer-zh-2025-06-30"
+name = "Streaming Zipformer zh (2025-06-30, int8)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["zh"]
+model_type = ""
+dir = "models/oss/zipformer-zh-2025-06-30"
+tokens = "tokens.txt"
+encoder = "encoder.int8.onnx"
+decoder = "decoder.onnx"
+joiner = "joiner.int8.onnx"
+notes = "k2-fsa/icefall streaming zipformer, Chinese, int8 encoder"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30"
+repo = "csukuangfj/sherpa-onnx-streaming-zipformer-zh-int8-2025-06-30"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder.int8.onnx" = "encoder.int8.onnx"
+"decoder.onnx" = "decoder.onnx"
+"joiner.int8.onnx" = "joiner.int8.onnx"
+
+[[model]]
+id = "zipformer-ctc-zh-2025-06-30"
+name = "Streaming Zipformer-CTC zh (2025-06-30, int8)"
+kind = "zipformer2_ctc"
+engine = "sherpa-onnx"
+langs = ["zh"]
+model_type = ""
+dir = "models/oss/zipformer-ctc-zh-2025-06-30"
+tokens = "tokens.txt"
+model = "model.int8.onnx"
+notes = "k2-fsa/icefall streaming zipformer CTC, Chinese, int8"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-ctc-zh-int8-2025-06-30"
+repo = "csukuangfj/sherpa-onnx-streaming-zipformer-ctc-zh-int8-2025-06-30"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"model.int8.onnx" = "model.int8.onnx"
+
+[[model]]
+id = "zipformer-small-ctc-zh-2025-04-01"
+name = "Streaming Zipformer-small-CTC zh (2025-04-01, int8)"
+kind = "zipformer2_ctc"
+engine = "sherpa-onnx"
+langs = ["zh"]
+model_type = ""
+dir = "models/oss/zipformer-small-ctc-zh-2025-04-01"
+tokens = "tokens.txt"
+model = "model.int8.onnx"
+notes = "Small streaming zipformer CTC, Chinese, int8 (~26MB)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-small-ctc-zh-2025-04-01"
+repo = "csukuangfj/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"model.int8.onnx" = "model.int8.onnx"
+
+[[model]]
+id = "zipformer-multi-zh-hans-2023-12-13"
+name = "Streaming Zipformer multi-zh-hans (2023-12-13, int8)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["zh"]
+model_type = ""
+dir = "models/oss/zipformer-multi-zh-hans-2023-12-13"
+tokens = "tokens.txt"
+encoder = "encoder-epoch-20-avg-1-chunk-16-left-128.int8.onnx"
+decoder = "decoder-epoch-20-avg-1-chunk-16-left-128.onnx"
+joiner = "joiner-epoch-20-avg-1-chunk-16-left-128.int8.onnx"
+notes = "Streaming zipformer for Mandarin + dialects, chunk-16 left-128, int8 (~78MB)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-multi-zh-hans-int8-2023-12-13"
+repo = "csukuangfj/sherpa-onnx-streaming-zipformer-multi-zh-hans-int8-2023-12-13"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder-epoch-20-avg-1-chunk-16-left-128.int8.onnx" = "encoder-epoch-20-avg-1-chunk-16-left-128.int8.onnx"
+"decoder-epoch-20-avg-1-chunk-16-left-128.onnx" = "decoder-epoch-20-avg-1-chunk-16-left-128.onnx"
+"joiner-epoch-20-avg-1-chunk-16-left-128.int8.onnx" = "joiner-epoch-20-avg-1-chunk-16-left-128.int8.onnx"
+
+[[model]]
+id = "zipformer-bilingual-zh-en-2023-02-20"
+name = "Streaming Zipformer bilingual zh-en (2023-02-20, int8)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+model_type = ""
+dir = "models/oss/zipformer-bilingual-zh-en-2023-02-20"
+tokens = "tokens.txt"
+encoder = "encoder-epoch-99-avg-1.int8.onnx"
+decoder = "decoder-epoch-99-avg-1.onnx"
+joiner = "joiner-epoch-99-avg-1.onnx"
+notes = "Classic sherpa-onnx streaming zipformer bilingual zh-en, int8 encoder (int8 decoder produces repeated tokens on this 2023 export)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20"
+repo = "csukuangfj/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder-epoch-99-avg-1.int8.onnx" = "encoder-epoch-99-avg-1.int8.onnx"
+"decoder-epoch-99-avg-1.onnx" = "decoder-epoch-99-avg-1.onnx"
+"joiner-epoch-99-avg-1.onnx" = "joiner-epoch-99-avg-1.onnx"
+
+[[model]]
+id = "zipformer-zh-14M-2023-02-23"
+name = "Streaming Zipformer zh 14M (2023-02-23, int8)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["zh"]
+model_type = ""
+dir = "models/oss/zipformer-zh-14M-2023-02-23"
+tokens = "tokens.txt"
+encoder = "encoder-epoch-99-avg-1.int8.onnx"
+decoder = "decoder-epoch-99-avg-1.int8.onnx"
+joiner = "joiner-epoch-99-avg-1.int8.onnx"
+notes = "Tiny 14M streaming zipformer, Chinese, int8 (~26MB)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-zh-14M-2023-02-23"
+repo = "csukuangfj/sherpa-onnx-streaming-zipformer-zh-14M-2023-02-23"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder-epoch-99-avg-1.int8.onnx" = "encoder-epoch-99-avg-1.int8.onnx"
+"decoder-epoch-99-avg-1.int8.onnx" = "decoder-epoch-99-avg-1.int8.onnx"
+"joiner-epoch-99-avg-1.int8.onnx" = "joiner-epoch-99-avg-1.int8.onnx"
+
+[[model]]
+id = "conformer-zh-2023-05-23"
+name = "Streaming Conformer zh (2023-05-23, int8)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["zh"]
+model_type = ""
+dir = "models/oss/conformer-zh-2023-05-23"
+tokens = "tokens.txt"
+encoder = "encoder-epoch-99-avg-1.int8.onnx"
+decoder = "decoder-epoch-99-avg-1.int8.onnx"
+joiner = "joiner-epoch-99-avg-1.int8.onnx"
+notes = "Streaming conformer transducer, Chinese, int8"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-conformer-zh-2023-05-23"
+repo = "csukuangfj/sherpa-onnx-streaming-conformer-zh-2023-05-23"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder-epoch-99-avg-1.int8.onnx" = "encoder-epoch-99-avg-1.int8.onnx"
+"decoder-epoch-99-avg-1.int8.onnx" = "decoder-epoch-99-avg-1.int8.onnx"
+"joiner-epoch-99-avg-1.int8.onnx" = "joiner-epoch-99-avg-1.int8.onnx"
+
+[[model]]
+id = "zipformer-zh-xlarge-2025-06-30"
+name = "Streaming Zipformer zh xlarge (2025-06-30, int8)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["zh"]
+model_type = ""
+dir = "models/oss/zipformer-zh-xlarge-2025-06-30"
+tokens = "tokens.txt"
+encoder = "encoder.int8.onnx"
+decoder = "decoder.onnx"
+joiner = "joiner.int8.onnx"
+notes = "Large streaming zipformer, Chinese, int8 encoder (~761MB)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-zh-xlarge-int8-2025-06-30"
+repo = "csukuangfj/sherpa-onnx-streaming-zipformer-zh-xlarge-int8-2025-06-30"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder.int8.onnx" = "encoder.int8.onnx"
+"decoder.onnx" = "decoder.onnx"
+"joiner.int8.onnx" = "joiner.int8.onnx"
+
+[[model]]
+id = "paraformer-bilingual-zh-en"
+name = "Streaming Paraformer bilingual zh-en (int8)"
+kind = "paraformer"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+model_type = ""
+dir = "models/oss/paraformer-bilingual-zh-en"
+tokens = "tokens.txt"
+encoder = "encoder.int8.onnx"
+decoder = "decoder.int8.onnx"
+notes = "FunASR streaming paraformer bilingual zh-en, int8"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en"
+repo = "csukuangfj/sherpa-onnx-streaming-paraformer-bilingual-zh-en"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder.int8.onnx" = "encoder.int8.onnx"
+"decoder.int8.onnx" = "decoder.int8.onnx"
+
+[[model]]
+id = "paraformer-trilingual-zh-yue-en"
+name = "Streaming Paraformer trilingual zh-yue-en (int8)"
+kind = "paraformer"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+model_type = ""
+tail_silence_ms = 7000
+dir = "models/oss/paraformer-trilingual-zh-yue-en"
+tokens = "tokens.txt"
+encoder = "encoder.int8.onnx"
+decoder = "decoder.int8.onnx"
+notes = "FunASR streaming paraformer trilingual zh / Cantonese / en, int8; needs up to ~5 s trailing silence to flush final tokens"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-paraformer-trilingual-zh-cantonese-en"
+repo = "csukuangfj/sherpa-onnx-streaming-paraformer-trilingual-zh-cantonese-en"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder.int8.onnx" = "encoder.int8.onnx"
+"decoder.int8.onnx" = "decoder.int8.onnx"
+
+# ---------------------------------------------------------------------------
+# English-only streaming models (scored on the 2 English probes only)
+# ---------------------------------------------------------------------------
+[[model]]
+id = "nemo-fastconformer-en-80ms"
+name = "NeMo FastConformer transducer en (80ms, int8)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["en"]
+model_type = "conformer"
+dir = "models/oss/nemo-fastconformer-en-80ms"
+tokens = "tokens.txt"
+encoder = "encoder.int8.onnx"
+decoder = "decoder.int8.onnx"
+joiner = "joiner.int8.onnx"
+notes = "NVIDIA NeMo streaming FastConformer transducer, English, 80ms chunk, int8"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-80ms-int8"
+repo = "csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-80ms-int8"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder.int8.onnx" = "encoder.int8.onnx"
+"decoder.int8.onnx" = "decoder.int8.onnx"
+"joiner.int8.onnx" = "joiner.int8.onnx"
+
+[[model]]
+id = "nemo-fastconformer-en-480ms"
+name = "NeMo FastConformer transducer en (480ms, int8)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["en"]
+model_type = "conformer"
+dir = "models/oss/nemo-fastconformer-en-480ms"
+tokens = "tokens.txt"
+encoder = "encoder.int8.onnx"
+decoder = "decoder.int8.onnx"
+joiner = "joiner.int8.onnx"
+notes = "NVIDIA NeMo streaming FastConformer transducer, English, 480ms chunk, int8"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-480ms-int8"
+repo = "csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-480ms-int8"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder.int8.onnx" = "encoder.int8.onnx"
+"decoder.int8.onnx" = "decoder.int8.onnx"
+"joiner.int8.onnx" = "joiner.int8.onnx"
+
+[[model]]
+id = "nemotron-streaming-en-0.6b"
+name = "NVIDIA Nemotron streaming en 0.6B (int8, 2026-01)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["en"]
+model_type = "conformer"
+dir = "models/oss/nemotron-streaming-en-0.6b"
+tokens = "tokens.txt"
+encoder = "encoder.int8.onnx"
+decoder = "decoder.int8.onnx"
+joiner = "joiner.int8.onnx"
+notes = "NVIDIA cache-aware streaming FastConformer transducer, English, int8 (~653MB encoder)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-nemotron-speech-streaming-en-0.6b-int8-2026-01-14"
+repo = "csukuangfj/sherpa-onnx-nemotron-speech-streaming-en-0.6b-int8-2026-01-14"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder.int8.onnx" = "encoder.int8.onnx"
+"decoder.int8.onnx" = "decoder.int8.onnx"
+"joiner.int8.onnx" = "joiner.int8.onnx"
+
+# ---------------------------------------------------------------------------
+# Second wave (added 2026-12-26): classic English streaming + multilingual
+# ---------------------------------------------------------------------------
+[[model]]
+id = "zipformer-en-20M-2023-02-17"
+name = "Streaming Zipformer en 20M (2023-02-17, int8 encoder)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["en"]
+model_type = ""
+dir = "models/oss/zipformer-en-20M-2023-02-17"
+tokens = "tokens.txt"
+encoder = "encoder-epoch-99-avg-1.int8.onnx"
+decoder = "decoder-epoch-99-avg-1.onnx"
+joiner = "joiner-epoch-99-avg-1.onnx"
+notes = "Tiny 20M streaming zipformer, English, int8 encoder (~47MB)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17"
+repo = "csukuangfj/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder-epoch-99-avg-1.int8.onnx" = "encoder-epoch-99-avg-1.int8.onnx"
+"decoder-epoch-99-avg-1.onnx" = "decoder-epoch-99-avg-1.onnx"
+"joiner-epoch-99-avg-1.onnx" = "joiner-epoch-99-avg-1.onnx"
+
+[[model]]
+id = "zipformer-en-2023-06-26"
+name = "Streaming Zipformer en (2023-06-26, int8, left-128)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["en"]
+model_type = ""
+dir = "models/oss/zipformer-en-2023-06-26"
+tokens = "tokens.txt"
+encoder = "encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx"
+decoder = "decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx"
+joiner = "joiner-epoch-99-avg-1-chunk-16-left-128.onnx"
+notes = "Streaming zipformer, English, chunk-16 left-128, int8 (~74MB)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26"
+repo = "csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx" = "encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx"
+"decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx" = "decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx"
+"joiner-epoch-99-avg-1-chunk-16-left-128.onnx" = "joiner-epoch-99-avg-1-chunk-16-left-128.onnx"
+
+[[model]]
+id = "nemo-fastconformer-ctc-en-80ms"
+name = "NeMo FastConformer CTC en (80ms, int8)"
+kind = "nemo_ctc"
+engine = "sherpa-onnx"
+langs = ["en"]
+dir = "models/oss/nemo-fastconformer-ctc-en-80ms"
+tokens = "tokens.txt"
+model = "model.int8.onnx"
+notes = "NVIDIA NeMo streaming FastConformer CTC, English, 80ms chunk, int8"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8"
+repo = "csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-80ms-int8"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"model.int8.onnx" = "model.int8.onnx"
+
+[[model]]
+id = "nemo-fastconformer-ctc-en-480ms"
+name = "NeMo FastConformer CTC en (480ms, int8)"
+kind = "nemo_ctc"
+engine = "sherpa-onnx"
+langs = ["en"]
+dir = "models/oss/nemo-fastconformer-ctc-en-480ms"
+tokens = "tokens.txt"
+model = "model.int8.onnx"
+notes = "NVIDIA NeMo streaming FastConformer CTC, English, 480ms chunk, int8"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-480ms-int8"
+repo = "csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-480ms-int8"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"model.int8.onnx" = "model.int8.onnx"
+
+[[model]]
+id = "zipformer-multilingual-2025-02-10"
+name = "Streaming Zipformer multilingual ar/en/id/ja/ru/th/vi/zh (2025-02-10, int8)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+model_type = ""
+dir = "models/oss/zipformer-multilingual-2025-02-10"
+tokens = "tokens.txt"
+encoder = "encoder-epoch-75-avg-11-chunk-16-left-128.int8.onnx"
+decoder = "decoder-epoch-75-avg-11-chunk-16-left-128.onnx"
+joiner = "joiner-epoch-75-avg-11-chunk-16-left-128.int8.onnx"
+notes = "Multilingual streaming zipformer (8 languages incl. zh, en), int8 (~340MB)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-ar_en_id_ja_ru_th_vi_zh-2025-02-10"
+repo = "csukuangfj/sherpa-onnx-streaming-zipformer-ar_en_id_ja_ru_th_vi_zh-2025-02-10"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder-epoch-75-avg-11-chunk-16-left-128.int8.onnx" = "encoder-epoch-75-avg-11-chunk-16-left-128.int8.onnx"
+"decoder-epoch-75-avg-11-chunk-16-left-128.onnx" = "decoder-epoch-75-avg-11-chunk-16-left-128.onnx"
+"joiner-epoch-75-avg-11-chunk-16-left-128.int8.onnx" = "joiner-epoch-75-avg-11-chunk-16-left-128.int8.onnx"
+
+# ---------------------------------------------------------------------------
+# Third wave (added 2026-12-26): long-chunk NeMo CTC en
+# ---------------------------------------------------------------------------
+[[model]]
+id = "nemo-fastconformer-ctc-en-1040ms"
+name = "NeMo FastConformer CTC en (1040ms, int8)"
+kind = "nemo_ctc"
+engine = "sherpa-onnx"
+langs = ["en"]
+dir = "models/oss/nemo-fastconformer-ctc-en-1040ms"
+tokens = "tokens.txt"
+model = "model.int8.onnx"
+notes = "NVIDIA NeMo streaming FastConformer CTC, English, 1040ms chunk, int8"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-1040ms-int8"
+repo = "csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-ctc-en-1040ms-int8"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"model.int8.onnx" = "model.int8.onnx"
+
+# ---------------------------------------------------------------------------
+# Fifth wave (2026-12-26): Kroko community streaming zipformer en
+# ---------------------------------------------------------------------------
+[[model]]
+id = "kroko-en-2025-08-06"
+name = "Kroko streaming Zipformer en (2025-08-06)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["en"]
+model_type = ""
+dir = "models/oss/kroko-en-2025-08-06"
+tokens = "tokens.txt"
+encoder = "encoder.onnx"
+decoder = "decoder.onnx"
+joiner = "joiner.onnx"
+notes = "Banafo Kroko community streaming zipformer, English (~70MB); CC-BY-SA / custom license"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06"
+repo = "csukuangfj/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder.onnx" = "encoder.onnx"
+"decoder.onnx" = "decoder.onnx"
+"joiner.onnx" = "joiner.onnx"
+
+# ---------------------------------------------------------------------------
+# Sixth wave (2026-12-26): remaining zh/en streaming variants
+# ---------------------------------------------------------------------------
+[[model]]
+id = "zipformer-ctc-zh-xlarge-2025-06-30"
+name = "Streaming Zipformer-CTC zh xlarge (2025-06-30, int8)"
+kind = "zipformer2_ctc"
+engine = "sherpa-onnx"
+langs = ["zh"]
+model_type = ""
+dir = "models/oss/zipformer-ctc-zh-xlarge-2025-06-30"
+tokens = "tokens.txt"
+model = "model.int8.onnx"
+notes = "Large streaming zipformer CTC, Chinese, int8 (~763MB)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-ctc-zh-xlarge-int8-2025-06-30"
+repo = "csukuangfj/sherpa-onnx-streaming-zipformer-ctc-zh-xlarge-int8-2025-06-30"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"model.int8.onnx" = "model.int8.onnx"
+
+[[model]]
+id = "nemo-fastconformer-transducer-en-1040ms"
+name = "NeMo FastConformer transducer en (1040ms, int8)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["en"]
+model_type = "conformer"
+dir = "models/oss/nemo-fastconformer-transducer-en-1040ms"
+tokens = "tokens.txt"
+encoder = "encoder.int8.onnx"
+decoder = "decoder.int8.onnx"
+joiner = "joiner.int8.onnx"
+notes = "NVIDIA NeMo streaming FastConformer transducer, English, 1040ms chunk, int8"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-1040ms-int8"
+repo = "csukuangfj/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-1040ms-int8"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder.int8.onnx" = "encoder.int8.onnx"
+"decoder.int8.onnx" = "decoder.int8.onnx"
+"joiner.int8.onnx" = "joiner.int8.onnx"
+
+[[model]]
+id = "conformer-en-2023-05-09"
+name = "Streaming Conformer en (2023-05-09, int8)"
+kind = "transducer"
+engine = "sherpa-onnx"
+langs = ["en"]
+model_type = ""
+dir = "models/oss/conformer-en-2023-05-09"
+tokens = "tokens.txt"
+encoder = "encoder-epoch-99-avg-1.int8.onnx"
+decoder = "decoder-epoch-99-avg-1.int8.onnx"
+joiner = "joiner-epoch-99-avg-1.int8.onnx"
+notes = "Classic streaming conformer transducer, English, int8 (~225MB)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-conformer-en-2023-05-09"
+repo = "csukuangfj/sherpa-onnx-streaming-conformer-en-2023-05-09"
+[model.files]
+"tokens.txt" = "tokens.txt"
+"encoder-epoch-99-avg-1.int8.onnx" = "encoder-epoch-99-avg-1.int8.onnx"
+"decoder-epoch-99-avg-1.int8.onnx" = "decoder-epoch-99-avg-1.int8.onnx"
+"joiner-epoch-99-avg-1.int8.onnx" = "joiner-epoch-99-avg-1.int8.onnx"

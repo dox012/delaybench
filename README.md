@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="DelayBench logo" width="96" height="96">
+</p>
+
 # DelayBench
 
 **DelayBench** is a latency-first voice benchmark for ASR and TTS.
@@ -84,6 +88,38 @@ Useful options:
 | `--duration-buckets 0,1.5,3,5` | ASR curve bucket edges in seconds |
 | `--out PATH` / `--md PATH` | Report destinations |
 | `list --track asr\|tts` | Show the probe list |
+
+## Open-source streaming ASR leaderboard
+
+An open-source streaming ASR leaderboard built with these tools is published at
+**https://dox012.github.io/delaybench/** (GitHub Pages source: [`docs/index.html`](docs/index.html);
+standalone copy: [`leaderboard.html`](leaderboard.html)).
+
+The `tools/` pipeline covers 26 streaming configurations and 26 offline baselines
+(Chinese/English):
+
+- `tools/oss_models.toml`, `tools/oss_offline_models.toml` — model manifests
+- `tools/fetch_oss_models.py` — resumable parallel downloader (hf-mirror); models land in `models/` (gitignored)
+- `tools/run_oss_bench.py` — real-time streaming replay (100 ms chunks, trailing-silence flush,
+  first-partial and EOS→complete latency, CER/WER, compute RTF); `--provider cpu|cuda`
+- `tools/run_oss_offline.py` — one-shot offline baselines; `--provider cpu|cuda`
+- `tools/cuda_env.py` — CUDA/cuDNN DLL loader for the CUDA sherpa-onnx wheel on Windows
+- `tools/build_leaderboard.py` — builds `leaderboard.html` and `docs/index.html`
+- `tools/compare_gpu_cpu.py` — CPU-vs-GPU comparison report (`results/gpu_vs_cpu.md`)
+
+Headline findings (synthetic 10 zh + 2 en probes, one local run):
+
+- Streaming EOS→complete is fastest on CPU: Zipformer zh-en 2023-02 (53 ms P50),
+  Zipformer zh 14M (75 ms), Zipformer-small-CTC zh (165 ms); X-ASR zh-en is 0% CER at 525–743 ms.
+- The CUDA execution provider is slower for streaming and small int8 models (per-chunk
+  launch/fallback overhead); GPU only wins for large offline models such as FireRedASR
+  (2.93 s → 0.68 s) and Whisper base/small.
+
+```bash
+python tools/fetch_oss_models.py
+python tools/run_oss_bench.py && python tools/run_oss_offline.py
+python tools/build_leaderboard.py
+```
 
 ## Metrics
 

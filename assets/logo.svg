@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="DelayBench logo">
+  <defs>
+    <linearGradient id="db-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#257de0"/>
+      <stop offset="1" stop-color="#1757ac"/>
+    </linearGradient>
+    <linearGradient id="db-shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#db-bg)"/>
+  <rect x="4" y="4" width="120" height="120" rx="24" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="2"/>
+  <path d="M28 8h72a20 20 0 0 1 20 20v22c-18 10-46 14-70 12-12-1-24-4-34-9V28a20 20 0 0 1 20-20z" fill="url(#db-shine)"/>
+  <g fill="#ffffff">
+    <rect x="26" y="53" width="10" height="22" rx="5" opacity="0.78"/>
+    <rect x="44" y="41" width="10" height="46" rx="5"/>
+    <rect x="62" y="28" width="10" height="72" rx="5"/>
+    <rect x="80" y="45" width="10" height="38" rx="5" opacity="0.92"/>
+  </g>
+  <rect x="98" y="58" width="10" height="12" rx="5" fill="#f47230"/>
+  <circle cx="103" cy="82" r="3" fill="#ffffff" opacity="0.65"/>
+</svg>

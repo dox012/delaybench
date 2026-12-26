@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DelayBench — Open-source Streaming ASR Leaderboard</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1: #ffffff;
+    --surface-2: #f6f6f6;
+    --surface-3: #efefef;
+    --border: #e3e3e3;
+    --grid: #e8e8e8;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --text-tertiary: #8a8a8a;
+    --series-bilingual: #257de0;
+    --series-zh: #f47230;
+    --series-en: #00b894;
+    --series-wash: rgba(37, 125, 224, 0.10);
+    --tooltip-bg: #191919;
+    --tooltip-text: #ffffff;
+    --tooltip-secondary: #c9c9c9;
+    --focus: #257de0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --surface-1: #191919;
+      --surface-2: #222222;
+      --surface-3: #2a2a2a;
+      --border: #333333;
+      --grid: #303030;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --text-tertiary: #7d7d7d;
+      --series-bilingual: #338ced;
+      --series-zh: #e76624;
+      --series-en: #00a888;
+      --series-wash: rgba(51, 140, 237, 0.16);
+      --tooltip-bg: #efefef;
+      --tooltip-text: #191919;
+      --tooltip-secondary: #555555;
+      --focus: #338ced;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface-1: #191919;
+    --surface-2: #222222;
+    --surface-3: #2a2a2a;
+    --border: #333333;
+    --grid: #303030;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --text-tertiary: #7d7d7d;
+    --series-bilingual: #338ced;
+    --series-zh: #e76624;
+    --series-en: #00a888;
+    --series-wash: rgba(51, 140, 237, 0.16);
+    --tooltip-bg: #efefef;
+    --tooltip-text: #191919;
+    --tooltip-secondary: #555555;
+    --focus: #338ced;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--surface-1);
+    color: var(--text-primary);
+    font-family: "Segoe UI", system-ui, -apple-system, "Noto Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .page { max-width: 1180px; margin: 0 auto; padding: 28px 24px 64px; }
+  header.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .brand { display: flex; gap: 12px; align-items: flex-start; }
+  .brand-logo { width: 46px; height: 46px; border-radius: 10px; flex: 0 0 auto; display: block; }
+  h1 { font-size: 24px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .subtitle { color: var(--text-secondary); font-size: 13px; margin: 0; max-width: 760px; }
+  .meta-line { color: var(--text-tertiary); font-size: 12px; margin-top: 6px; }
+  .theme-btn, .chip {
+    font: inherit; color: var(--text-primary); background: var(--surface-1);
+    border: 1px solid var(--border); border-radius: 999px; cursor: pointer;
+  }
+  .theme-btn { padding: 5px 12px; font-size: 12px; color: var(--text-secondary); }
+  .theme-btn:hover { background: var(--surface-2); }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 14px 0 18px; }
+  .controls .filter-label { font-size: 12px; color: var(--text-secondary); margin-right: 2px; }
+  .chip { padding: 5px 12px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+  .chip:hover { background: var(--surface-2); }
+  .chip[aria-pressed="true"] { background: var(--surface-3); border-color: var(--text-secondary); font-weight: 600; }
+  .chip .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .chip[aria-pressed="true"], .chip:focus-visible, .theme-btn:focus-visible, .sort-btn:focus-visible, .bar-row:focus-visible {
+    outline: 2px solid var(--focus); outline-offset: 2px;
+  }
+
+  .dot-bilingual { background: var(--series-bilingual); }
+  .dot-zh { background: var(--series-zh); }
+  .dot-en { background: var(--series-en); }
+  .bar-bilingual { background: var(--series-bilingual); }
+  .bar-zh { background: var(--series-zh); }
+  .bar-en { background: var(--series-en); }
+
+  .hero-row { display: grid; grid-template-columns: 1.25fr repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+  .tile { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .tile .label { color: var(--text-secondary); font-size: 12px; }
+  .tile .value { font-weight: 600; font-size: 26px; line-height: 1.25; margin-top: 2px; }
+  .tile .sub { color: var(--text-secondary); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+  .tile.hero .value { font-size: 52px; line-height: 1.05; }
+  .tile.hero .value .unit { font-size: 14px; font-weight: 400; color: var(--text-secondary); margin-left: 6px; }
+
+  .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 16px 12px; min-width: 0; }
+  .card h2 { font-size: 15px; font-weight: 600; margin: 0; }
+  .card .card-sub { color: var(--text-secondary); font-size: 12px; margin: 2px 0 10px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 10px; }
+  .legend .item { display: inline-flex; align-items: center; gap: 5px; }
+  .legend .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  .bar-list { display: flex; flex-direction: column; gap: 2px; }
+  .bar-row {
+    display: grid; grid-template-columns: minmax(128px, 190px) minmax(60px, 1fr) 72px;
+    align-items: center; gap: 10px; padding: 4px 6px; border-radius: 6px; cursor: default;
+  }
+  .bar-row:hover, .bar-row:focus-visible { background: var(--surface-2); }
+  .bar-label { font-size: 12px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { position: relative; height: 20px; display: flex; align-items: center; border-left: 1px solid var(--grid); }
+  .bar { height: 18px; border-radius: 0 4px 4px 0; min-width: 0; transition: width 160ms ease, filter 120ms ease; }
+  .bar-row:hover .bar, .bar-row:focus-visible .bar { filter: brightness(1.12); }
+  .bar-value { font-size: 12px; color: var(--text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .empty { color: var(--text-secondary); font-size: 13px; padding: 18px 6px; }
+
+  .table-wrap { border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; background: var(--surface-1); }
+  .offline-wrap { margin-top: 20px; }
+  .gpu-card { margin-top: 20px; }
+  .gpu-card h3 { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin: 14px 0 6px; }
+  .gpu-card .table-wrap { border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  caption { text-align: left; font-size: 15px; font-weight: 600; padding: 14px 16px 2px; color: var(--text-primary); }
+  caption .cap-sub { display: block; font-size: 12px; font-weight: 400; color: var(--text-secondary); margin-top: 2px; }
+  th, td { padding: 8px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+  th { font-weight: 600; font-size: 12px; color: var(--text-secondary); vertical-align: bottom; background: var(--surface-2); }
+  th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--surface-1); z-index: 1; white-space: normal; min-width: 190px; }
+  th:first-child { background: var(--surface-2); }
+  tbody tr:hover td { background: var(--surface-2); }
+  tbody tr:last-child td { border-bottom: none; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .sort-btn {
+    font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 3px;
+  }
+  .sort-btn:hover { color: var(--text-primary); }
+  .sort-btn .arrow { font-size: 10px; color: var(--text-tertiary); }
+  .sort-btn[data-active="true"] { color: var(--text-primary); }
+  .sort-btn[data-active="true"] .arrow { color: var(--text-primary); }
+  .model-cell { display: flex; align-items: center; gap: 8px; }
+  .model-cell .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
+  .model-cell .name { font-weight: 500; }
+  .model-cell .note { display: block; font-size: 11px; color: var(--text-secondary); font-weight: 400; white-space: normal; }
+  .lang-tag { color: var(--text-secondary); font-size: 12px; }
+
+  .notes { margin-top: 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .notes .card { background: var(--surface-2); }
+  .notes h2 { font-size: 14px; margin-bottom: 6px; }
+  .notes ul { margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: 12.5px; }
+  .notes li { margin: 3px 0; }
+  .notes code { background: var(--surface-3); padding: 1px 5px; border-radius: 4px; font-size: 12px; color: var(--text-primary); }
+  .pending-list { margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: 12.5px; }
+  .pending-list li { margin: 3px 0; }
+  .status-pill { font-size: 11px; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 999px; padding: 1px 7px; margin-left: 6px; }
+  footer { margin-top: 22px; color: var(--text-tertiary); font-size: 12px; }
+
+  #tooltip {
+    position: fixed; z-index: 50; pointer-events: none; max-width: 300px;
+    background: var(--tooltip-bg); color: var(--tooltip-text); border-radius: 8px;
+    padding: 9px 11px; font-size: 12px; line-height: 1.45;
+    box-shadow: 0 6px 22px rgba(0,0,0,0.22);
+  }
+  #tooltip .tip-val { font-weight: 600; font-size: 14px; }
+  #tooltip .tip-name { color: var(--tooltip-secondary); margin-bottom: 4px; }
+  #tooltip .tip-row { display: flex; align-items: center; gap: 6px; color: var(--tooltip-secondary); }
+  #tooltip .tip-row strong { color: var(--tooltip-text); font-weight: 600; }
+  #tooltip .tip-key { width: 10px; height: 2px; border-radius: 1px; display: inline-block; flex: 0 0 auto; }
+
+  @media (max-width: 900px) {
+    .hero-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .charts, .notes { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .hero-row { grid-template-columns: 1fr; }
+    .page { padding: 18px 14px 48px; }
+  }
+</style>
+</head>
+<body>
+<div class="page viz-root">
+  <header class="top">
+    <div class="brand">
+      <img class="brand-logo" src="assets/logo.svg" alt="DelayBench logo" width="46" height="46">
+      <div>
+      <h1>DelayBench — Open-source Streaming ASR Leaderboard</h1>
+      <p class="subtitle">Real-time replay of the DelayBench Chinese/English probes against locally hosted streaming ASR models, plus offline (non-streaming) open-source baselines. Primary metric: wait from end of speech to a complete transcript; accuracy is reported alongside it.</p>
+      <div class="meta-line" id="meta-line"></div>
+      </div>
+    </div>
+    <button class="theme-btn" id="theme-toggle" type="button" aria-label="Toggle dark mode">Theme</button>
+  </header>
+
+  <div class="controls" role="group" aria-label="Filter by language coverage">
+    <span class="filter-label">Language coverage</span>
+    <button class="chip" type="button" data-filter="all" aria-pressed="true">All</button>
+    <button class="chip" type="button" data-filter="bilingual" aria-pressed="false"><span class="dot dot-bilingual"></span>zh + en</button>
+    <button class="chip" type="button" data-filter="zh" aria-pressed="false"><span class="dot dot-zh"></span>zh only</button>
+    <button class="chip" type="button" data-filter="en" aria-pressed="false"><span class="dot dot-en"></span>en only</button>
+  </div>
+
+  <section class="hero-row" aria-label="Summary">
+    <div class="tile hero">
+      <div class="label">Open-source streaming models benchmarked</div>
+      <div class="value"><span id="hero-count">0</span><span class="unit">models</span></div>
+      <div class="sub" id="hero-sub"></div>
+    </div>
+    <div class="tile">
+      <div class="label">Fastest zh EOS → complete (P50)</div>
+      <div class="value" id="stat-fastest">—</div>
+      <div class="sub" id="stat-fastest-sub"></div>
+    </div>
+    <div class="tile">
+      <div class="label">Lowest zh CER</div>
+      <div class="value" id="stat-cer">—</div>
+      <div class="sub" id="stat-cer-sub"></div>
+    </div>
+    <div class="tile">
+      <div class="label">Lightest compute (RTF)</div>
+      <div class="value" id="stat-rtf">—</div>
+      <div class="sub" id="stat-rtf-sub"></div>
+    </div>
+  </section>
+
+  <section class="charts">
+    <div class="card">
+      <h2>End of speech → complete transcript, P50</h2>
+      <p class="card-sub" id="chart-eos-sub">Chinese probes · wall-clock ms after speech ends · lower is better</p>
+      <div class="legend" aria-label="Legend">
+        <span class="item"><span class="swatch bar-bilingual"></span>zh + en model</span>
+        <span class="item"><span class="swatch bar-zh"></span>zh only</span>
+        <span class="item"><span class="swatch bar-en"></span>en only</span>
+      </div>
+      <div class="bar-list" id="chart-eos" role="list"></div>
+    </div>
+    <div class="card">
+      <h2>Chinese character error rate (CER)</h2>
+      <p class="card-sub">Final transcript on the 10 Chinese probes · lower is better</p>
+      <div class="legend" aria-label="Legend">
+        <span class="item"><span class="swatch bar-bilingual"></span>zh + en model</span>
+        <span class="item"><span class="swatch bar-zh"></span>zh only</span>
+      </div>
+      <div class="bar-list" id="chart-cer" role="list"></div>
+    </div>
+  </section>
+
+  <div class="table-wrap">
+    <table id="lb-table">
+      <caption>All models<span class="cap-sub">zh metrics use the 10 Chinese probes; en WER uses the 2 English probes. Click a column header to sort.</span></caption>
+      <thead>
+        <tr>
+          <th scope="col"><button class="sort-btn" type="button" data-key="name">Model <span class="arrow"></span></button></th>
+          <th scope="col"><button class="sort-btn" type="button" data-key="langs">Langs <span class="arrow"></span></button></th>
+          <th scope="col"><button class="sort-btn" type="button" data-key="zh_cer">zh CER <span class="arrow"></span></button></th>
+          <th scope="col"><button class="sort-btn" type="button" data-key="en_wer">en WER <span class="arrow"></span></button></th>
+          <th scope="col"><button class="sort-btn" type="button" data-key="exact">Exact <span class="arrow"></span></button></th>
+          <th scope="col"><button class="sort-btn" type="button" data-key="first">zh first partial P50 <span class="arrow"></span></button></th>
+          <th scope="col"><button class="sort-btn" type="button" data-key="eos_p50">zh EOS P50 <span class="arrow"></span></button></th>
+          <th scope="col"><button class="sort-btn" type="button" data-key="eos_p95">zh EOS P95 <span class="arrow"></span></button></th>
+          <th scope="col"><button class="sort-btn" type="button" data-key="rtf">Compute RTF <span class="arrow"></span></button></th>
+          <th scope="col"><button class="sort-btn" type="button" data-key="load">CPU load <span class="arrow"></span></button></th>
+          <th scope="col">Probes</th>
+        </tr>
+      </thead>
+      <tbody id="lb-body"></tbody>
+    </table>
+  </div>
+
+  <div class="table-wrap offline-wrap">
+    <table id="offline-table">
+      <caption>Offline (non-streaming) open-source baselines<span class="cap-sub">Whole utterance decoded in one shot; decode time is not comparable to streaming EOS → complete. Shown as accuracy and compute-speed reference on the same probes.</span></caption>
+      <thead>
+        <tr>
+          <th scope="col">Model</th>
+          <th scope="col">Langs</th>
+          <th scope="col">zh CER</th>
+          <th scope="col">en WER</th>
+          <th scope="col">Exact</th>
+          <th scope="col">Decode P50</th>
+          <th scope="col">Decode P95</th>
+          <th scope="col">Compute RTF</th>
+          <th scope="col">Probes</th>
+        </tr>
+      </thead>
+      <tbody id="offline-body"></tbody>
+    </table>
+  </div>
+
+  <section class="card gpu-card" id="gpu-section">
+    <h2>CPU vs GPU — NVIDIA RTX 4070 (12 GB, CUDA 12 / cuDNN 9)</h2>
+    <p class="card-sub">Same probes and replay protocol (100 ms chunks, trailing silence as above). GPU runs use sherpa-onnx 2.0.4+cuda12.cudnn9 with CUDA 12.9 pip runtime and cuDNN 9 on an RTX 4070. Δ = GPU − CPU; negative means GPU is faster. All probes of each model's supported languages; single trial per probe.</p>
+    <p class="card-sub" id="gpu-coverage"></p>
+    <h3>Streaming models — latency and compute</h3>
+    <div class="table-wrap">
+      <table id="gpu-stream-table">
+        <thead><tr>
+          <th scope="col">Model</th>
+          <th scope="col">Langs</th>
+          <th scope="col">CPU first P50</th>
+          <th scope="col">GPU first P50</th>
+          <th scope="col">CPU EOS P50</th>
+          <th scope="col">GPU EOS P50</th>
+          <th scope="col">Δ EOS P50</th>
+          <th scope="col">CPU EOS P95</th>
+          <th scope="col">GPU EOS P95</th>
+          <th scope="col">CPU RTF</th>
+          <th scope="col">GPU RTF</th>
+          <th scope="col">RTF speedup</th>
+        </tr></thead>
+        <tbody id="gpu-stream-body"></tbody>
+      </table>
+    </div>
+    <h3>Offline models — decode time</h3>
+    <div class="table-wrap">
+      <table id="gpu-offline-table">
+        <thead><tr>
+          <th scope="col">Model</th>
+          <th scope="col">Langs</th>
+          <th scope="col">CPU decode P50</th>
+          <th scope="col">GPU decode P50</th>
+          <th scope="col">Δ P50</th>
+          <th scope="col">CPU decode P95</th>
+          <th scope="col">GPU decode P95</th>
+          <th scope="col">CPU RTF</th>
+          <th scope="col">GPU RTF</th>
+          <th scope="col">RTF speedup</th>
+          <th scope="col">Err CPU → GPU</th>
+        </tr></thead>
+        <tbody id="gpu-offline-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="notes">
+    <div class="card">
+      <h2>Protocol</h2>
+      <ul id="protocol-list"></ul>
+    </div>
+    <div class="card">
+      <h2>Caveats</h2>
+      <ul>
+        <li>Probes are SAPI-synthesized, clean 16 kHz speech, so accuracy is optimistic for real-world audio.</li>
+        <li>One trial per probe (10 zh, 2 en). P95 from 10–12 samples is a rough tail indicator, not a stable estimate.</li>
+        <li>Punctuation and whitespace are ignored when scoring; numbers are not normalized (e.g. “3” vs “三”).</li>
+        <li>Local CPU-only run; RTF and CPU load shift with machine load and thread count.</li>
+        <li>“EOS → complete” includes the trailing silence the decoder needs to flush its lookahead; models with server-side semantic endpointing (cloud APIs) are not comparable one-to-one.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Pending / in progress</h2>
+      <ul class="pending-list" id="pending-list"></ul>
+    </div>
+    <div class="card">
+      <h2>Reproduce &amp; source</h2>
+      <ul>
+        <li><code>python tools/fetch_oss_models.py</code> downloads model files from hf-mirror.</li>
+        <li><code>python tools/run_oss_bench.py</code> replays probes in real time and writes <code>results/oss/*.json</code>.</li>
+        <li><code>python tools/build_leaderboard.py</code> regenerates this page.</li>
+        <li>GPU: <code>python tools/run_oss_bench.py --provider cuda</code> / <code>run_oss_offline.py --provider cuda</code> (CUDA venv) write <code>results/oss_cuda/</code> and <code>results/oss_offline_cuda/</code>; both feed the CPU-vs-GPU tables above.</li>
+        <li>Models: k2-fsa/sherpa-onnx releases (csukuangfj on HuggingFace) and GilgameshWind/X-ASR-zh-en (Apache-2.0).</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<div id="tooltip" role="tooltip" hidden></div>
+
+<script id="data" type="application/json">/*__DATA__*/null</script>
+<script>
+(function () {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("data").textContent);
+  var state = { filter: "all", sortKey: "eos_p50", sortDir: "asc" };
+  var COV_LABEL = { bilingual: "zh + en", zh: "zh only", en: "en only" };
+  var COV_ORDER = ["bilingual", "zh", "en"];
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+  function fmtMs(v) {
+    if (v === null || v === undefined) return "—";
+    return Math.round(v).toLocaleString("en-US") + " ms";
+  }
+  function fmtNumMs(v) { return (v === null || v === undefined) ? "—" : Math.round(v).toLocaleString("en-US"); }
+  function fmtPct(v, digits) {
+    if (v === null || v === undefined) return "—";
+    return (v * 100).toFixed(digits === undefined ? 1 : digits) + "%";
+  }
+  function fmtRtf(v) { return (v === null || v === undefined) ? "—" : Number(v).toFixed(2); }
+  function fmtHz(v) { return (v === null || v === undefined) ? "—" : (v * 100).toFixed(0) + "%"; }
+
+  function visibleModels() {
+    return DATA.models.filter(function (m) {
+      return state.filter === "all" || m.coverage === state.filter;
+    });
+  }
+
+  // ---------- tooltip ----------
+  var tip = $("tooltip");
+  function tipRow(keyClass, label, value) {
+    var row = el("div", "tip-row");
+    var key = el("span", "tip-key " + keyClass);
+    row.appendChild(key);
+    var strong = el("strong", null, value);
+    row.appendChild(strong);
+    row.appendChild(el("span", null, " " + label));
+    return row;
+  }
+  function showTip(evt, m, kind) {
+    tip.textContent = "";
+    var cov = m.coverage;
+    if (kind === "eos") {
+      tip.appendChild(el("div", "tip-val", fmtMs(m.zh.eos_p50) + " · P50"));
+      tip.appendChild(el("div", "tip-name", m.name));
+      tip.appendChild(tipRow("bar-" + cov, "EOS P95", fmtMs(m.zh.eos_p95)));
+      tip.appendChild(tipRow("bar-" + cov, "zh first partial P50", fmtMs(m.zh.first_partial_p50)));
+      tip.appendChild(tipRow("bar-" + cov, "zh CER", fmtPct(m.zh.cer_mean)));
+      tip.appendChild(tipRow("bar-" + cov, "compute RTF", fmtRtf(m.all.rtf_mean)));
+      tip.appendChild(tipRow("bar-" + cov, "probes (zh)", String(m.zh.n)));
+    } else {
+      tip.appendChild(el("div", "tip-val", fmtPct(m.zh.cer_mean)));
+      tip.appendChild(el("div", "tip-name", m.name));
+      tip.appendChild(tipRow("bar-" + cov, "zh exact match", fmtPct(m.zh.exact_rate, 0)));
+      tip.appendChild(tipRow("bar-" + cov, "zh EOS P50", fmtMs(m.zh.eos_p50)));
+      tip.appendChild(tipRow("bar-" + cov, "compute RTF", fmtRtf(m.all.rtf_mean)));
+      tip.appendChild(tipRow("bar-" + cov, "probes (zh)", String(m.zh.n)));
+    }
+    tip.hidden = false;
+    moveTip(evt);
+  }
+  function moveTip(evt) {
+    var x = evt.clientX, y = evt.clientY;
+    if (x === undefined) {
+      var r = evt.target.getBoundingClientRect();
+      x = r.left + r.width / 2; y = r.bottom;
+    }
+    var rect = tip.getBoundingClientRect();
+    var left = Math.min(window.innerWidth - rect.width - 8, Math.max(8, x + 14));
+    var top = y + 14;
+    if (top + rect.height > window.innerHeight - 8) top = Math.max(8, y - rect.height - 12);
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+  }
+  function hideTip() { tip.hidden = true; }
+  function bindTip(node, m, kind) {
+    node.addEventListener("pointermove", function (e) { showTip(e, m, kind); });
+    node.addEventListener("pointerleave", hideTip);
+    node.addEventListener("focus", function (e) { showTip(e, m, kind); });
+    node.addEventListener("blur", hideTip);
+  }
+
+  // ---------- bar charts ----------
+  function renderBars(containerId, models, getValue, format, kind) {
+    var box = $(containerId);
+    box.textContent = "";
+    var rows = models
+      .filter(function (m) { return getValue(m) !== null && getValue(m) !== undefined; })
+      .map(function (m) { return { m: m, v: getValue(m) }; })
+      .sort(function (a, b) { return a.v - b.v || a.m.short.localeCompare(b.m.short); });
+    if (!rows.length) {
+      box.appendChild(el("div", "empty", "No models in this slice."));
+      return;
+    }
+    var max = rows[0].v;
+    rows.forEach(function (r) { if (r.v > max) max = r.v; });
+    if (max <= 0) max = 1;
+    rows.forEach(function (r) {
+      var row = el("div", "bar-row");
+      row.setAttribute("role", "listitem");
+      row.tabIndex = 0;
+      row.setAttribute("aria-label", r.m.short + ": " + format(r.v) + " (" + COV_LABEL[r.m.coverage] + " model)");
+      var label = el("div", "bar-label", r.m.short);
+      label.title = r.m.name;
+      row.appendChild(label);
+      var track = el("div", "bar-track");
+      var bar = el("div", "bar bar-" + r.m.coverage);
+      bar.style.width = r.v > 0 ? Math.max((r.v / max) * 100, 1.2) + "%" : "0%";
+      track.appendChild(bar);
+      row.appendChild(track);
+      row.appendChild(el("div", "bar-value", format(r.v)));
+      bindTip(row, r.m, kind);
+      box.appendChild(row);
+    });
+  }
+
+  // ---------- hero & stats ----------
+  function renderStats(models) {
+    $("hero-count").textContent = String(models.length);
+    var total = DATA.models.length;
+    $("hero-sub").textContent = models.length === total
+      ? "out of " + total + " tested · " + DATA.pending.length + " pending"
+      : "filtered · " + models.length + " of " + total + " tested";
+    var withZh = models.filter(function (m) { return m.zh.eos_p50 !== null && m.zh.eos_p50 !== undefined; });
+    if (withZh.length) {
+      var fastest = withZh.slice().sort(function (a, b) { return a.zh.eos_p50 - b.zh.eos_p50; })[0];
+      $("stat-fastest").textContent = fmtMs(fastest.zh.eos_p50);
+      $("stat-fastest-sub").textContent = fastest.short;
+      var bestCer = withZh.slice().sort(function (a, b) { return a.zh.cer_mean - b.zh.cer_mean; })[0];
+      $("stat-cer").textContent = fmtPct(bestCer.zh.cer_mean);
+      $("stat-cer-sub").textContent = bestCer.short;
+    } else {
+      $("stat-fastest").textContent = "—"; $("stat-fastest-sub").textContent = "";
+      $("stat-cer").textContent = "—"; $("stat-cer-sub").textContent = "";
+    }
+    var withRtf = models.filter(function (m) { return m.all.rtf_mean !== null && m.all.rtf_mean !== undefined; });
+    if (withRtf.length) {
+      var light = withRtf.slice().sort(function (a, b) { return a.all.rtf_mean - b.all.rtf_mean; })[0];
+      $("stat-rtf").textContent = fmtRtf(light.all.rtf_mean);
+      $("stat-rtf-sub").textContent = light.short;
+    } else {
+      $("stat-rtf").textContent = "—"; $("stat-rtf-sub").textContent = "";
+    }
+  }
+
+  // ---------- table ----------
+  var COLUMNS = [
+    { key: "name", label: "Model" },
+    { key: "langs", label: "Langs" },
+    { key: "zh_cer", label: "zh CER" },
+    { key: "en_wer", label: "en WER" },
+    { key: "exact", label: "Exact" },
+    { key: "first", label: "zh first partial P50" },
+    { key: "eos_p50", label: "zh EOS P50" },
+    { key: "eos_p95", label: "zh EOS P95" },
+    { key: "rtf", label: "Compute RTF" },
+    { key: "load", label: "CPU load" },
+    { key: "probes", label: "Probes" }
+  ];
+  function sortValue(m, key) {
+    switch (key) {
+      case "name": return m.short.toLowerCase();
+      case "langs": return COV_ORDER.indexOf(m.coverage);
+      case "zh_cer": return m.zh.cer_mean;
+      case "en_wer": return m.en.wer_mean;
+      case "exact": return m.all.exact_rate;
+      case "first": return m.zh.first_partial_p50;
+      case "eos_p50": return m.zh.eos_p50;
+      case "eos_p95": return m.zh.eos_p95;
+      case "rtf": return m.all.rtf_mean;
+      case "load": return m.all.cpu_load;
+      case "probes": return m.all.n;
+    }
+    return null;
+  }
+  function cell(text, cls) { return el("td", cls || null, text); }
+  function numCell(text) { return el("td", "num", text); }
+
+  function renderTable(models) {
+    var body = $("lb-body");
+    body.textContent = "";
+    var rows = models.slice().sort(function (a, b) {
+      var va = sortValue(a, state.sortKey), vb = sortValue(b, state.sortKey);
+      var an = va === null || va === undefined, bn = vb === null || vb === undefined;
+      if (an && bn) return a.short.localeCompare(b.short);
+      if (an) return 1;
+      if (bn) return -1;
+      var cmp = (typeof va === "string") ? va.localeCompare(vb) : (va - vb);
+      if (cmp === 0) cmp = a.short.localeCompare(b.short);
+      return state.sortDir === "asc" ? cmp : -cmp;
+    });
+    rows.forEach(function (m) {
+      var tr = el("tr");
+      var tdName = el("td");
+      var wrap = el("div", "model-cell");
+      wrap.appendChild(el("span", "dot dot-" + m.coverage));
+      var nameBox = el("span");
+      var nm = el("span", "name", m.name);
+      nm.title = m.notes || m.name;
+      nameBox.appendChild(nm);
+      var note = el("span", "note", m.notes || "");
+      if (m.notes) nameBox.appendChild(note);
+      wrap.appendChild(nameBox);
+      tdName.appendChild(wrap);
+      tr.appendChild(tdName);
+      tr.appendChild(el("td", "lang-tag", m.langs.join(" + ")));
+      tr.appendChild(numCell(fmtPct(m.zh.cer_mean)));
+      tr.appendChild(numCell(fmtPct(m.en.wer_mean)));
+      tr.appendChild(numCell(fmtPct(m.all.exact_rate, 0)));
+      tr.appendChild(numCell(fmtMs(m.zh.first_partial_p50)));
+      tr.appendChild(numCell(fmtMs(m.zh.eos_p50)));
+      tr.appendChild(numCell(fmtMs(m.zh.eos_p95)));
+      tr.appendChild(numCell(fmtRtf(m.all.rtf_mean)));
+      tr.appendChild(numCell(fmtPct(m.all.cpu_load, 0)));
+      tr.appendChild(numCell(String(m.all.n)));
+      body.appendChild(tr);
+    });
+    document.querySelectorAll(".sort-btn").forEach(function (btn) {
+      var active = btn.getAttribute("data-key") === state.sortKey;
+      btn.setAttribute("data-active", active ? "true" : "false");
+      var arrow = btn.querySelector(".arrow");
+      if (arrow) arrow.textContent = active ? (state.sortDir === "asc" ? "▲" : "▼") : "↕";
+      var th = btn.closest("th");
+      if (th) th.setAttribute("aria-sort", active ? (state.sortDir === "asc" ? "ascending" : "descending") : "none");
+    });
+  }
+
+  function renderOffline() {
+    var body = $("offline-body");
+    body.textContent = "";
+    var models = (DATA.offline || []).filter(function (m) {
+      return state.filter === "all" || m.coverage === state.filter;
+    });
+    if (!models.length) {
+      var tr0 = el("tr");
+      var td0 = el("td", null, "No offline results yet (downloads/tests in progress).");
+      td0.colSpan = 9;
+      td0.style.textAlign = "left";
+      tr0.appendChild(td0);
+      body.appendChild(tr0);
+      return;
+    }
+    models.forEach(function (m) {
+      var tr = el("tr");
+      var tdName = el("td");
+      var wrap = el("div", "model-cell");
+      wrap.appendChild(el("span", "dot dot-" + m.coverage));
+      var nameBox = el("span");
+      var nm = el("span", "name", m.name);
+      nm.title = m.notes || m.name;
+      nameBox.appendChild(nm);
+      if (m.notes) nameBox.appendChild(el("span", "note", m.notes));
+      wrap.appendChild(nameBox);
+      tdName.appendChild(wrap);
+      tr.appendChild(tdName);
+      tr.appendChild(el("td", "lang-tag", m.langs.join(" + ")));
+      tr.appendChild(numCell(fmtPct(m.zh.cer_mean)));
+      tr.appendChild(numCell(fmtPct(m.en.wer_mean)));
+      tr.appendChild(numCell(fmtPct(m.all.exact_rate, 0)));
+      tr.appendChild(numCell(fmtMs(m.decode_p50)));
+      tr.appendChild(numCell(fmtMs(m.decode_p95)));
+      tr.appendChild(numCell(fmtRtf(m.rtf_mean)));
+      tr.appendChild(numCell(String(m.all.n)));
+      body.appendChild(tr);
+    });
+  }
+
+  function fmtSignedMs(v) {
+    if (v === null || v === undefined) return "—";
+    if (Math.abs(v) < 0.05) return "0 ms";
+    return (v > 0 ? "+" : "−") + Math.abs(Math.round(v)).toLocaleString("en-US") + " ms";
+  }
+  function fmtSpeedup(v) {
+    return (v === null || v === undefined) ? "—" : Number(v).toFixed(2) + "×";
+  }
+
+  function renderCompare() {
+    var g = DATA.gpu_compare || { streaming: [], offline: [] };
+    var sbody = $("gpu-stream-body"), obody = $("gpu-offline-body");
+    if (!sbody || !obody) return;
+    sbody.textContent = ""; obody.textContent = "";
+    var sm = (g.streaming || []).filter(function (m) { return state.filter === "all" || m.coverage === state.filter; });
+    var om = (g.offline || []).filter(function (m) { return state.filter === "all" || m.coverage === state.filter; });
+    if (!sm.length) {
+      var tr0 = el("tr"); var td0 = el("td", null, "No GPU streaming results yet.");
+      td0.colSpan = 12; td0.style.textAlign = "left"; tr0.appendChild(td0); sbody.appendChild(tr0);
+    }
+    sm.forEach(function (m) {
+      var tr = el("tr");
+      var td = el("td"); var w = el("div", "model-cell");
+      w.appendChild(el("span", "dot dot-" + m.coverage));
+      var nm = el("span", "name", m.short); nm.title = m.name; w.appendChild(nm);
+      td.appendChild(w); tr.appendChild(td);
+      tr.appendChild(el("td", "lang-tag", m.langs.join(" + ")));
+      tr.appendChild(numCell(fmtMs(m.cpu_first))); tr.appendChild(numCell(fmtMs(m.gpu_first)));
+      tr.appendChild(numCell(fmtMs(m.cpu_eos))); tr.appendChild(numCell(fmtMs(m.gpu_eos)));
+      tr.appendChild(numCell(fmtSignedMs(m.delta_eos)));
+      tr.appendChild(numCell(fmtMs(m.cpu_eos95))); tr.appendChild(numCell(fmtMs(m.gpu_eos95)));
+      tr.appendChild(numCell(fmtRtf(m.cpu_rtf))); tr.appendChild(numCell(fmtRtf(m.gpu_rtf)));
+      tr.appendChild(numCell(fmtSpeedup(m.rtf_speedup)));
+      sbody.appendChild(tr);
+    });
+    if (!om.length) {
+      var tr1 = el("tr"); var td1 = el("td", null, "No GPU offline results yet.");
+      td1.colSpan = 11; td1.style.textAlign = "left"; tr1.appendChild(td1); obody.appendChild(tr1);
+    }
+    om.forEach(function (m) {
+      var tr = el("tr");
+      var td = el("td"); var w = el("div", "model-cell");
+      w.appendChild(el("span", "dot dot-" + m.coverage));
+      var nm = el("span", "name", m.short); nm.title = m.name; w.appendChild(nm);
+      td.appendChild(w); tr.appendChild(td);
+      tr.appendChild(el("td", "lang-tag", m.langs.join(" + ")));
+      tr.appendChild(numCell(fmtMs(m.cpu_dec50))); tr.appendChild(numCell(fmtMs(m.gpu_dec50)));
+      tr.appendChild(numCell(fmtSignedMs(m.delta_dec50)));
+      tr.appendChild(numCell(fmtMs(m.cpu_dec95))); tr.appendChild(numCell(fmtMs(m.gpu_dec95)));
+      tr.appendChild(numCell(fmtRtf(m.cpu_rtf))); tr.appendChild(numCell(fmtRtf(m.gpu_rtf)));
+      tr.appendChild(numCell(fmtSpeedup(m.rtf_speedup)));
+      tr.appendChild(numCell(fmtPct(m.cpu_err) + " → " + fmtPct(m.gpu_err)));
+      obody.appendChild(tr);
+    });
+  }
+
+  function render() {
+    var models = visibleModels();
+    renderStats(models);
+    renderBars("chart-eos", models, function (m) { return m.zh.eos_p50; }, fmtMs, "eos");
+    renderBars("chart-cer", models, function (m) { return m.zh.cer_mean; }, function (v) { return fmtPct(v); }, "cer");
+    renderTable(models);
+    renderOffline();
+    renderCompare();
+  }
+
+  function renderStatic() {
+    var firstWithCfg = DATA.models.find(function (m) { return m.config && m.config.chunk_ms; });
+    var cfg = firstWithCfg ? firstWithCfg.config : { chunk_ms: 100, tail_silence_ms: 2400, threads: 4, repeats: 1 };
+    var g = DATA.gpu_compare || { streaming_done: 0, offline_done: 0 };
+    $("meta-line").textContent = "Generated " + DATA.generated_at + " · " + DATA.models.length + " streaming + " + (DATA.offline || []).length + " offline models with results · GPU (cuda) results: " + g.streaming_done + " streaming + " + g.offline_done + " offline";
+    if ($("gpu-coverage")) {
+      $("gpu-coverage").textContent = "GPU coverage: " + g.streaming_done + " of " + DATA.models.length + " streaming models and " + g.offline_done + " of " + (DATA.offline || []).length + " offline models. Heaviest int8 streaming models (e.g. Zipformer-CTC xlarge, Paraformer, multilingual) are not GPU-tested because CUDA EP falls back per op on int8 and runs far slower than real time.";
+    }
+    $("chart-eos-sub").textContent = "Chinese probes · wall-clock ms after speech ends · trailing silence " + cfg.tail_silence_ms + " ms · lower is better";
+    var proto = $("protocol-list");
+    proto.textContent = "";
+    [
+      "16 kHz mono PCM probes replayed in real time in " + cfg.chunk_ms + " ms chunks.",
+      "After the last speech chunk, trailing silence is streamed (paced) for up to " + cfg.tail_silence_ms + " ms so the model can flush its lookahead.",
+      "EOS → complete = time from ideal end of speech until the text equals the final transcript; P50/P95 over probes.",
+      "First partial = speech start to the first non-empty partial during speech (probes with none are excluded).",
+      "Accuracy: CER on the 10 Chinese probes, WER on the 2 English probes; exact match ignores punctuation/whitespace.",
+      "CPU: local Windows machine, " + cfg.threads + " ONNX Runtime threads per model (CPU-only, " + cfg.repeats + " trial per probe).",
+      "Compute RTF = decode compute time ÷ audio duration; CPU load = compute time ÷ wall time (includes trailing silence)."
+    ].forEach(function (t) { proto.appendChild(el("li", null, t)); });
+
+    var pend = $("pending-list");
+    pend.textContent = "";
+    if (!DATA.pending.length) {
+      pend.appendChild(el("li", null, "Nothing pending — all manifest models have results."));
+    } else {
+      DATA.pending.forEach(function (p) {
+        var li = el("li", null, p.name);
+        var pill = el("span", "status-pill", p.has_files ? "files ready, queued" : "downloading / not downloaded");
+        li.appendChild(pill);
+        pend.appendChild(li);
+      });
+    }
+    var planned = el("li", null, "Not yet integrated: Voxtral Mini 4B Realtime, Kyutai STT 1B (en/fr), Fun-ASR-Nano streaming runtime — weights fit on D:, but they need PyTorch/vLLM/moshi runtimes and are not practical as real-time CPU streaming here. Cohere Transcribe 2.0 nano and Rumble-2 Flash exports load only on newer sherpa-onnx runtimes (2.0.4 is the latest wheel).");
+    var plannedPill = el("span", "status-pill", "planned");
+    planned.appendChild(plannedPill);
+    pend.appendChild(planned);
+    $("footer").textContent = "DelayBench OSS streaming leaderboard · built " + DATA.generated_at + " · values are from one local run; treat them as a snapshot. Source: github.com/dox012/delaybench";
+  }
+
+  // ---------- events ----------
+  document.querySelectorAll(".chip").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      state.filter = btn.getAttribute("data-filter");
+      document.querySelectorAll(".chip").forEach(function (b) {
+        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+      });
+      render();
+    });
+  });
+  document.querySelectorAll(".sort-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var key = btn.getAttribute("data-key");
+      if (state.sortKey === key) {
+        state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+      } else {
+        state.sortKey = key;
+        state.sortDir = (key === "name" || key === "langs") ? "asc" : "asc";
+      }
+      render();
+    });
+  });
+  $("theme-toggle").addEventListener("click", function () {
+    var root = document.documentElement;
+    var current = root.getAttribute("data-theme");
+    var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var effective = current || (prefersDark ? "dark" : "light");
+    root.setAttribute("data-theme", effective === "dark" ? "light" : "dark");
+  });
+  window.addEventListener("scroll", hideTip, true);
+
+  renderStatic();
+  render();
+})();
+</script>
+</body>
+</html>

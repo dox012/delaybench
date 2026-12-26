@@ -1,0 +1,483 @@
+# Open-source OFFLINE (non-streaming) ASR models for DelayBench baselines.
+# Same download schema as tools/oss_models.toml; files land under models/oss_offline/.
+
+[[model]]
+id = "qwen3-asr-0.6b-int8"
+name = "Qwen3-ASR 0.6B (int8 ONNX, offline)"
+kind = "qwen3_asr"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+dir = "models/oss_offline/qwen3-asr-0.6b-int8"
+conv_frontend = "conv_frontend.onnx"
+encoder = "encoder.int8.onnx"
+decoder = "decoder.int8.onnx"
+tokenizer = "tokenizer"
+notes = "Qwen3-ASR 0.6B int8 ONNX export (conv_frontend + encoder + KV-cache decoder); offline decode only"
+source = "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25"
+repo = "csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25"
+[model.files]
+"conv_frontend.onnx" = "conv_frontend.onnx"
+"encoder.int8.onnx" = "encoder.int8.onnx"
+"decoder.int8.onnx" = "decoder.int8.onnx"
+"tokenizer/merges.txt" = "tokenizer/merges.txt"
+"tokenizer/tokenizer_config.json" = "tokenizer/tokenizer_config.json"
+"tokenizer/vocab.json" = "tokenizer/vocab.json"
+
+[[model]]
+id = "funasr-nano-int8"
+name = "Fun-ASR-Nano 800M (int8 ONNX, offline)"
+kind = "funasr_nano"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+dir = "models/oss_offline/funasr-nano-int8"
+encoder_adaptor = "encoder_adaptor.int8.onnx"
+llm = "llm.int8.onnx"
+embedding = "embedding.int8.onnx"
+tokenizer = "Qwen3-0.6B"
+notes = "Fun-ASR-Nano 2512 int8 ONNX export (encoder_adaptor + LLM + embedding); offline decode only"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-funasr-nano-int8-2025-12-30"
+repo = "csukuangfj/sherpa-onnx-funasr-nano-int8-2025-12-30"
+[model.files]
+"encoder_adaptor.int8.onnx" = "encoder_adaptor.int8.onnx"
+"llm.int8.onnx" = "llm.int8.onnx"
+"embedding.int8.onnx" = "embedding.int8.onnx"
+"Qwen3-0.6B/merges.txt" = "Qwen3-0.6B/merges.txt"
+"Qwen3-0.6B/tokenizer.json" = "Qwen3-0.6B/tokenizer.json"
+"Qwen3-0.6B/vocab.json" = "Qwen3-0.6B/vocab.json"
+
+[[model]]
+id = "sensevoice-small-int8"
+name = "SenseVoice-Small (int8 ONNX, offline)"
+kind = "sense_voice"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+dir = "models/oss_offline/sensevoice-small-int8"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "FunAudioLLM SenseVoice-Small int8, zh/en/ja/ko/yue; offline non-autoregressive"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09"
+repo = "csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+[[model]]
+id = "dolphin-base-ctc-int8"
+name = "Dolphin base CTC multi-lang (int8 ONNX, offline)"
+kind = "dolphin"
+engine = "sherpa-onnx"
+langs = ["zh"]
+dir = "models/oss_offline/dolphin-base-ctc-int8"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "ByteDance Dolphin base CTC, Mandarin + dialects; this export does not handle English well, scored on zh probes only"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-dolphin-base-ctc-multi-lang-int8-2025-04-02"
+repo = "csukuangfj/sherpa-onnx-dolphin-base-ctc-multi-lang-int8-2025-04-02"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+[[model]]
+id = "whisper-tiny-int8"
+name = "Whisper tiny (int8 ONNX, offline)"
+kind = "whisper"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+dir = "models/oss_offline/whisper-tiny-int8"
+encoder = "tiny-encoder.int8.onnx"
+decoder = "tiny-decoder.int8.onnx"
+tokens = "tiny-tokens.txt"
+notes = "OpenAI Whisper tiny multilingual int8; offline encoder-decoder baseline; often emits Traditional Chinese, which CER counts as errors"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny"
+repo = "csukuangfj/sherpa-onnx-whisper-tiny"
+[model.files]
+"tiny-encoder.int8.onnx" = "tiny-encoder.int8.onnx"
+"tiny-decoder.int8.onnx" = "tiny-decoder.int8.onnx"
+"tiny-tokens.txt" = "tiny-tokens.txt"
+
+[[model]]
+id = "paraformer-zh-offline-int8"
+name = "Paraformer-zh (int8 ONNX, offline)"
+kind = "paraformer_offline"
+engine = "sherpa-onnx"
+langs = ["zh"]
+dir = "models/oss_offline/paraformer-zh-offline-int8"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "FunASR Paraformer-zh offline non-autoregressive model, int8"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-zh-2023-09-14"
+repo = "csukuangfj/sherpa-onnx-paraformer-zh-2023-09-14"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+# ---------------------------------------------------------------------------
+# Second wave (added 2026-12-26)
+# ---------------------------------------------------------------------------
+[[model]]
+id = "qwen3-asr-1.7b-int8"
+name = "Qwen3-ASR 1.7B (int8 ONNX, offline)"
+kind = "qwen3_asr"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+dir = "models/oss_offline/qwen3-asr-1.7b-int8"
+conv_frontend = "conv_frontend.onnx"
+encoder = "encoder.int8.onnx"
+decoder = "decoder.int8.onnx"
+tokenizer = "tokenizer"
+notes = "Qwen3-ASR 1.7B int8 ONNX export (external-data decoder, 2.0 GB); zh 10/10 exact; en_short emitted a prefix artifact"
+source = "https://huggingface.co/chinayin/sherpa-onnx-qwen3-asr-1.7B-int8"
+repo = "chinayin/sherpa-onnx-qwen3-asr-1.7B-int8"
+[model.files]
+"conv_frontend.onnx" = "conv_frontend.onnx"
+"encoder.int8.onnx" = "encoder.int8.onnx"
+"decoder.int8.onnx" = "decoder.int8.onnx"
+"decoder.int8.onnx.data" = "decoder.int8.onnx.data"
+"tokenizer/merges.txt" = "tokenizer/merges.txt"
+"tokenizer/vocab.json" = "tokenizer/vocab.json"
+"tokenizer/tokenizer_config.json" = "tokenizer/tokenizer_config.json"
+"tokenizer/config.json" = "tokenizer/config.json"
+"tokenizer/generation_config.json" = "tokenizer/generation_config.json"
+
+[[model]]
+id = "fire-red-asr-large-zh_en-int8"
+name = "FireRedASR large zh-en (int8 ONNX, offline)"
+kind = "fire_red_asr"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+dir = "models/oss_offline/fire-red-asr-large-zh_en-int8"
+encoder = "encoder.int8.onnx"
+decoder = "decoder.int8.onnx"
+tokens = "tokens.txt"
+notes = "FireRedASR AED large zh-en, int8 ONNX (~1.74 GB); offline decode only"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-fire-red-asr-large-zh_en-2025-02-16"
+repo = "csukuangfj/sherpa-onnx-fire-red-asr-large-zh_en-2025-02-16"
+[model.files]
+"encoder.int8.onnx" = "encoder.int8.onnx"
+"decoder.int8.onnx" = "decoder.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+[[model]]
+id = "whisper-small-int8"
+name = "Whisper small (int8 ONNX, offline)"
+kind = "whisper"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+dir = "models/oss_offline/whisper-small-int8"
+encoder = "small-encoder.int8.onnx"
+decoder = "small-decoder.int8.onnx"
+tokens = "small-tokens.txt"
+notes = "OpenAI Whisper small multilingual int8; offline encoder-decoder baseline"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small"
+repo = "csukuangfj/sherpa-onnx-whisper-small"
+[model.files]
+"small-encoder.int8.onnx" = "small-encoder.int8.onnx"
+"small-decoder.int8.onnx" = "small-decoder.int8.onnx"
+"small-tokens.txt" = "small-tokens.txt"
+
+[[model]]
+id = "dolphin-small-ctc-int8"
+name = "Dolphin small CTC multi-lang (int8 ONNX, offline)"
+kind = "dolphin"
+engine = "sherpa-onnx"
+langs = ["zh"]
+dir = "models/oss_offline/dolphin-small-ctc-int8"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "ByteDance Dolphin small CTC, Mandarin + dialects; scored on zh probes"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-dolphin-small-ctc-multi-lang-int8-2025-04-02"
+repo = "csukuangfj/sherpa-onnx-dolphin-small-ctc-multi-lang-int8-2025-04-02"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+# ---------------------------------------------------------------------------
+# Third wave (added 2026-12-26): more offline baselines
+# ---------------------------------------------------------------------------
+[[model]]
+id = "paraformer-zh-2025-10-07"
+name = "Paraformer-zh 2025-10 (int8 ONNX, offline)"
+kind = "paraformer_offline"
+engine = "sherpa-onnx"
+langs = ["zh"]
+dir = "models/oss_offline/paraformer-zh-2025-10-07"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "FunASR Paraformer-zh 2025-10-07 int8, offline non-autoregressive"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-zh-int8-2025-10-07"
+repo = "csukuangfj/sherpa-onnx-paraformer-zh-int8-2025-10-07"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+[[model]]
+id = "paraformer-zh-small-2024-03-09"
+name = "Paraformer-zh small 2024-03 (int8 ONNX, offline)"
+kind = "paraformer_offline"
+engine = "sherpa-onnx"
+langs = ["zh"]
+dir = "models/oss_offline/paraformer-zh-small-2024-03-09"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "FunASR Paraformer-zh small int8 (~82MB), offline non-autoregressive"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-zh-small-2024-03-09"
+repo = "csukuangfj/sherpa-onnx-paraformer-zh-small-2024-03-09"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+[[model]]
+id = "telespeech-ctc-zh-int8"
+name = "TeleSpeech-CTC zh (int8 ONNX, offline)"
+kind = "telespeech_ctc"
+engine = "sherpa-onnx"
+langs = ["zh"]
+dir = "models/oss_offline/telespeech-ctc-zh-int8"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "Tele-AI TeleSpeech-ASR CTC Chinese int8; offline"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-telespeech-ctc-int8-zh-2024-06-04"
+repo = "csukuangfj/sherpa-onnx-telespeech-ctc-int8-zh-2024-06-04"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+[[model]]
+id = "moonshine-base-en-int8"
+name = "Moonshine base en (int8 ONNX, offline)"
+kind = "moonshine"
+engine = "sherpa-onnx"
+langs = ["en"]
+dir = "models/oss_offline/moonshine-base-en-int8"
+preprocess = "preprocess.onnx"
+encode = "encode.int8.onnx"
+uncached_decode = "uncached_decode.int8.onnx"
+cached_decode = "cached_decode.int8.onnx"
+tokens = "tokens.txt"
+notes = "Useful Sensors Moonshine base, English, int8 ONNX; offline encoder-decoder baseline"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-base-en-int8"
+repo = "csukuangfj/sherpa-onnx-moonshine-base-en-int8"
+[model.files]
+"preprocess.onnx" = "preprocess.onnx"
+"encode.int8.onnx" = "encode.int8.onnx"
+"uncached_decode.int8.onnx" = "uncached_decode.int8.onnx"
+"cached_decode.int8.onnx" = "cached_decode.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+[[model]]
+id = "omnilingual-300m-ctc-int8"
+name = "Omnilingual ASR 300M CTC (int8 ONNX, offline)"
+kind = "omnilingual_ctc"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+dir = "models/oss_offline/omnilingual-300m-ctc-int8"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "Meta Omnilingual ASR 300M CTC (1600+ languages), int8 ONNX; offline"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12"
+repo = "csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+# ---------------------------------------------------------------------------
+# Fourth wave (2026-12-26, after moving models/ to D:): disk-limited leftovers
+# ---------------------------------------------------------------------------
+[[model]]
+id = "whisper-base-int8"
+name = "Whisper base (int8 ONNX, offline)"
+kind = "whisper"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+dir = "models/oss_offline/whisper-base-int8"
+encoder = "base-encoder.int8.onnx"
+decoder = "base-decoder.int8.onnx"
+tokens = "base-tokens.txt"
+notes = "OpenAI Whisper base multilingual int8; offline encoder-decoder baseline"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base"
+repo = "csukuangfj/sherpa-onnx-whisper-base"
+[model.files]
+"base-encoder.int8.onnx" = "base-encoder.int8.onnx"
+"base-decoder.int8.onnx" = "base-decoder.int8.onnx"
+"base-tokens.txt" = "base-tokens.txt"
+
+[[model]]
+id = "moonshine-tiny-en-int8"
+name = "Moonshine tiny en (int8 ONNX, offline)"
+kind = "moonshine"
+engine = "sherpa-onnx"
+langs = ["en"]
+dir = "models/oss_offline/moonshine-tiny-en-int8"
+preprocess = "preprocess.onnx"
+encode = "encode.int8.onnx"
+uncached_decode = "uncached_decode.int8.onnx"
+cached_decode = "cached_decode.int8.onnx"
+tokens = "tokens.txt"
+notes = "Useful Sensors Moonshine tiny, English, int8 ONNX; offline encoder-decoder baseline"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8"
+repo = "csukuangfj/sherpa-onnx-moonshine-tiny-en-int8"
+[model.files]
+"preprocess.onnx" = "preprocess.onnx"
+"encode.int8.onnx" = "encode.int8.onnx"
+"uncached_decode.int8.onnx" = "uncached_decode.int8.onnx"
+"cached_decode.int8.onnx" = "cached_decode.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+[[model]]
+id = "medasr-ctc-en-int8"
+name = "MedASR CTC en (int8 ONNX, offline)"
+kind = "medasr_ctc"
+engine = "sherpa-onnx"
+langs = ["en"]
+dir = "models/oss_offline/medasr-ctc-en-int8"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "Google MedASR medical CTC, English, int8 ONNX; offline"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-medasr-ctc-en-int8-2025-12-25"
+repo = "csukuangfj/sherpa-onnx-medasr-ctc-en-int8-2025-12-25"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+# ---------------------------------------------------------------------------
+# Fifth wave (2026-12-26): offline zipformer CTC zh, paraformer zh-en, Parakeet TDT en
+# ---------------------------------------------------------------------------
+[[model]]
+id = "zipformer-ctc-zh-2025-07-03"
+name = "Zipformer-CTC zh (2025-07-03, int8 ONNX, offline)"
+kind = "zipformer_ctc"
+engine = "sherpa-onnx"
+langs = ["zh"]
+dir = "models/oss_offline/zipformer-ctc-zh-2025-07-03"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "icefall offline Zipformer-CTC Chinese, int8 (~367MB)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-zipformer-ctc-zh-int8-2025-07-03"
+repo = "csukuangfj/sherpa-onnx-zipformer-ctc-zh-int8-2025-07-03"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+[[model]]
+id = "zipformer-ctc-small-zh-2025-07-16"
+name = "Zipformer-CTC small zh (2025-07-16, int8 ONNX, offline)"
+kind = "zipformer_ctc"
+engine = "sherpa-onnx"
+langs = ["zh"]
+dir = "models/oss_offline/zipformer-ctc-small-zh-2025-07-16"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "icefall offline Zipformer-CTC small Chinese, int8 (~63MB)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-zipformer-ctc-small-zh-int8-2025-07-16"
+repo = "csukuangfj/sherpa-onnx-zipformer-ctc-small-zh-int8-2025-07-16"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+[[model]]
+id = "paraformer-bilingual-zh-en-offline"
+name = "Paraformer bilingual zh-en (int8 ONNX, offline)"
+kind = "paraformer_offline"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+dir = "models/oss_offline/paraformer-bilingual-zh-en-offline"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "FunASR offline Paraformer bilingual zh-en, int8 (~223MB)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-bilingual-zh-en"
+repo = "csukuangfj/sherpa-onnx-paraformer-bilingual-zh-en"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+[[model]]
+id = "parakeet-tdt-0.6b-v3-int8"
+name = "NVIDIA Parakeet TDT 0.6B v3 (int8 ONNX, offline)"
+kind = "nemo_transducer"
+engine = "sherpa-onnx"
+langs = ["en"]
+dir = "models/oss_offline/parakeet-tdt-0.6b-v3-int8"
+encoder = "encoder.int8.onnx"
+decoder = "decoder.int8.onnx"
+joiner = "joiner.int8.onnx"
+tokens = "tokens.txt"
+notes = "NVIDIA NeMo Parakeet TDT 0.6B v3 (25 European languages; scored on en probes), int8 ONNX"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
+repo = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
+[model.files]
+"encoder.int8.onnx" = "encoder.int8.onnx"
+"decoder.int8.onnx" = "decoder.int8.onnx"
+"joiner.int8.onnx" = "joiner.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+# ---------------------------------------------------------------------------
+# Sixth wave (2026-12-26): remaining zh/en offline variants
+# ---------------------------------------------------------------------------
+[[model]]
+id = "paraformer-trilingual-zh-yue-en-offline"
+name = "Paraformer trilingual zh-yue-en (int8 ONNX, offline)"
+kind = "paraformer_offline"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+dir = "models/oss_offline/paraformer-trilingual-zh-yue-en-offline"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "FunASR offline Paraformer trilingual zh / Cantonese / en, int8 (~245MB)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-trilingual-zh-cantonese-en"
+repo = "csukuangfj/sherpa-onnx-paraformer-trilingual-zh-cantonese-en"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+[[model]]
+id = "parakeet-tdt-0.6b-redux-int8"
+name = "NVIDIA Parakeet TDT 0.6B redux (int8 ONNX, offline)"
+kind = "nemo_transducer"
+engine = "sherpa-onnx"
+langs = ["en"]
+dir = "models/oss_offline/parakeet-tdt-0.6b-redux-int8"
+encoder = "encoder.int8.onnx"
+decoder = "decoder.int8.onnx"
+joiner = "joiner.int8.onnx"
+tokens = "tokens.txt"
+notes = "NVIDIA NeMo Parakeet TDT 0.6B redux, English, int8 ONNX (encoder has external weights)"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8"
+repo = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-redux-int8"
+[model.files]
+"encoder.int8.onnx" = "encoder.int8.onnx"
+"encoder.int8.weights" = "encoder.int8.weights"
+"decoder.int8.onnx" = "decoder.int8.onnx"
+"joiner.int8.onnx" = "joiner.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+[[model]]
+id = "omnilingual-1b-ctc-int8"
+name = "Omnilingual ASR 1B CTC (int8 ONNX, offline)"
+kind = "omnilingual_ctc"
+engine = "sherpa-onnx"
+langs = ["zh", "en"]
+dir = "models/oss_offline/omnilingual-1b-ctc-int8"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "Meta Omnilingual ASR 1B CTC (1600+ languages), int8 ONNX (~1 GB); offline"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-int8-2025-11-12"
+repo = "csukuangfj/sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-int8-2025-11-12"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
+
+[[model]]
+id = "paraformer-zh-2024-03-09"
+name = "Paraformer-zh 2024-03 (int8 ONNX, offline)"
+kind = "paraformer_offline"
+engine = "sherpa-onnx"
+langs = ["zh"]
+dir = "models/oss_offline/paraformer-zh-2024-03-09"
+model = "model.int8.onnx"
+tokens = "tokens.txt"
+notes = "FunASR Paraformer-zh 2024-03-09 int8, offline non-autoregressive"
+source = "https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-zh-2024-03-09"
+repo = "csukuangfj/sherpa-onnx-paraformer-zh-2024-03-09"
+[model.files]
+"model.int8.onnx" = "model.int8.onnx"
+"tokens.txt" = "tokens.txt"
