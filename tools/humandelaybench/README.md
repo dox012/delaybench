@@ -9,7 +9,7 @@ third-party Python dependencies (served by `simple_page_server.py`).
 | 反应速度 | `reaction_demo.html` | 8768 | 听到提示音 → 按空格 / 开口发声（P50/P95，抢跑不计） |
 | 人类 TTS | `human_tts_demo.html` | 8769 | 文字出现 → 开口首音（Human TTFA）、读完耗时、语速、RTF；文本来自 `probes/tts.toml` |
 | 人类 ASR（听后复述） | `human_asr_demo.html` | 8770 | 音频开始 → 开口复述（首声）、音频结束 → 复述结束（尾延迟）、CER/WER（本地模型自动打分）；音频来自 `probes/asr.toml` |
-| 对话响应 | `human_dialog_demo.html` | 8771 | 对方说完 → 你开口回应（响应启动延迟，含抢话负值）、回应时长；提示来自 `probes/asr.toml` |
+| 对话响应 | `human_dialog_demo.html` | 8771 | 对方说完 → 你开口回应（响应启动延迟，含抢话负值）、回应时长；支持「自由回应 / 固定回应（只答「好的」）」两种模式拆解思考与发声启动；提示来自 `probes/asr.toml` |
 
 ## Run
 

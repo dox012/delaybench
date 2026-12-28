@@ -82,6 +82,7 @@ class MossTTSBackend:
         sample_mode: str = "fixed",
         max_new_frames: int | None = None,
         do_sample: bool = True,
+        seed: int = 1234,
     ):
         if num_threads < 1:
             raise DelayBenchError("MOSS TTS num_threads must be at least 1")
@@ -96,6 +97,7 @@ class MossTTSBackend:
                 f"MOSS-TTS-Nano browser_poc_manifest.json not found under {self.model_dir}"
             )
         self.num_threads = int(num_threads)
+        self.seed = int(seed)
         self.sample_mode = sample_mode
         self.max_new_frames = int(max_new_frames) if max_new_frames else None
         self.do_sample = bool(do_sample)
@@ -194,6 +196,9 @@ class MossTTSBackend:
                 max_new_frames=self.max_new_frames,
                 do_sample=self.do_sample,
                 sample_mode=self.sample_mode,
+            )
+            self._manifest_max_frames = int(
+                rt.manifest["generation_defaults"].get("max_new_frames", 375)
             )
             try:
                 sp = spm.SentencePieceProcessor(model_file=str(self.tokenizer_path))
@@ -316,6 +321,17 @@ class MossTTSBackend:
                         token_ids = [int(x) for x in sp.encode(chunk_text, out_type=int)]
                         if not token_ids:
                             continue
+                        # Cap frames per text piece: stochastic decoding can
+                        # occasionally run to max_new_frames (=30 s of mostly
+                        # silence) on short inputs. ~6 frames/token + margin is
+                        # generous for normal speech while bounding runaways.
+                        original_max = int(getattr(self, "_manifest_max_frames", 375))
+                        rt.manifest["generation_defaults"]["max_new_frames"] = max(
+                            16, min(original_max, int(len(token_ids) * 6) + 12)
+                        )
+                        # Reset the sampling RNG per text piece so each utterance is
+                        # reproducible and decoding cannot drift into runaway silence.
+                        rt.rng = np.random.default_rng(self.seed + chunk_index * 1000)
                         rows = rt.build_voice_clone_request_rows(
                             prompt_codes, token_ids
                         )

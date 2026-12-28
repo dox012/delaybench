@@ -267,10 +267,14 @@ AudioWorklet detects the first voiced sample (after a ~0.6 s ambient-noise
 calibration) and end of speech (~0.9 s silence). Metrics: **响应启动延迟** =
 prompt audio end → response onset (signed; negative = user started before the
 prompt finished, counted as overlap/barge-in), **回应时长**, and total
-completion from prompt end to response end. Results show P50/P95, overlap
-count, a per-prompt table, the ~200 ms conversational turn-gap reference and
-machine references (streaming ASR EOS P50, DeepSeek ASR / TTS). Headphones are
-recommended to avoid speaker leakage into the microphone.
+completion from prompt end to response end. Two reply modes support latency
+decomposition: **自由回应** (answer naturally) and **固定回应** (always reply
+just 「好的」, isolating prompt-end detection + vocal onset without content
+planning; the fixed−free difference approximates thinking/formulation time).
+Results show P50/P95, overlap count, a per-prompt table, the ~200 ms
+conversational turn-gap reference and machine references (streaming ASR EOS
+P50, DeepSeek ASR / TTS). Headphones are recommended to avoid speaker leakage
+into the microphone.
 
 ### Live TTS demo (local server)
 
@@ -493,6 +497,52 @@ default provider. Output is 24 kHz mono PCM streamed in ~0.22–0.32 s chunks.
 On the test machine (4 threads) first audio was ~0.4 s, RTF ~0.83–0.88, and
 leading silence varied (0.13–0.52 s); MOSS-TTS-Nano remains lower latency on
 this CPU, while M5-TTS is reported to have lower content error.
+
+### End-to-end voice chat demo (local Zipformer + DeepSeek Flash + local MOSS-TTS-Nano)
+
+`tools/voice_chat_demo_server.py` serves `http://127.0.0.1:8772/`: a full-duplex-style
+turn-based voice loop that runs **entirely on CPU for the speech models**:
+
+1. browser microphone → 16 kHz PCM → local streaming Zipformer ASR
+   (`--model zipformer-multilingual-2025-02-10` by default, `--threads 4`);
+   auto-endpoints after 0.8 s of silence (configurable 0.6/0.8/1.0 s) or on
+   「结束本句」;
+2. final transcript → DeepSeek Chat Completions streaming
+   (`--llm-model deepseek-flash`, `thinking: {type: disabled}` by default for
+   low TTFT; key from `delaybench.toml` / `DEEPSEEK_API_KEY` / `--config`);
+3. when the LLM answer completes, it is sent in ONE piece to the local
+   **MOSS-TTS-Nano** ONNX streaming backend (`--moss-voice Junhao`,
+   `--moss-threads 4`), which streams PCM chunks continuously (one stream call
+   per answer avoids inter-segment gaps / prosody resets that caused audible
+   stuttering in an earlier per-clause streaming version);
+4. browser plays PCM chunks back-to-back with Web Audio (first chunk scheduled
+   with an 80 ms jitter buffer so irregular chunk arrivals do not underrun),
+   then automatically resumes listening after playback.
+
+The page also has provider selectors for A/B comparison: ASR = local streaming
+Zipformer or **DeepSeek ASR** (one-shot upload to `/v1/tools/asr`); TTS = local
+**MOSS-TTS-Nano** or **DeepSeek TTS** (streaming WebSocket
+`/v1/tools/tts?voice_id=stella&format=pcm`, `--deepseek-voice`). Each timing row
+shows the engine pair plus the TTS connect/startup column.
+
+The page shows the conversation, per-turn timing breakdown and P50/P95
+(`说完→助手首音`, `断句→首音`, server `断句→首包`, `ASR 收尾`, `LLM 首字`,
+`LLM 首片`, `TTS 首包`, `TTS 总耗时`, `音频 / RTF`). Server-side breakdown
+measured from `end_turn`: streaming ASR flush completes in ~1 ms (decoding
+happened live), MOSS-TTS-Nano first PCM chunk ~160–200 ms (RTF ~0.5–0.9),
+so the local speech parts add ~0.2–0.4 s on top of the LLM time. Total
+end-to-end from the user's last word includes the silence-endpointing wait.
+
+Setup: `pip install -e ".[moss]"` (onnxruntime + sentencepiece) and put the
+MOSS ONNX repos under `~/.cache/delaybench/models/moss-tts-nano/`:
+`OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX` and
+`OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX` (`--moss-model-dir PATH`).
+
+```bash
+python tools/voice_chat_demo_server.py                 # http://127.0.0.1:8772/
+python tools/voice_chat_demo_server.py --llm-model deepseek-flash --model zipformer-small-ctc-zh-2025-04-01
+python tools/voice_chat_demo_server.py --config delaybench.toml
+```
 
 ## Metrics
 

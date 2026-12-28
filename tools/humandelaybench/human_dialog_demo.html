@@ -156,6 +156,13 @@
           <option value="quick">快速 4 句（中文对话常用）</option>
         </select>
       </div>
+      <div class="field" style="min-width:260px">
+        <label for="mode">回应模式</label>
+        <select id="mode">
+          <option value="free" selected>自由回应（按理解自然作答）</option>
+          <option value="fixed">固定回应（统一只答「好的」，测纯发声启动）</option>
+        </select>
+      </div>
       <div class="buttons">
         <button id="hdStart" class="btn-primary" type="button" disabled>开始测试</button>
         <button id="hdStop" class="btn-ghost" type="button" disabled>停止</button>
@@ -191,6 +198,7 @@
       </table>
     </div>
     <p class="note"><b>指标定义：</b>「响应启动延迟」= 对方音频结束 → 麦克风检测到你的第一声，包含听清题目 + 思考/组织回答 + 发声启动；负数表示你在对方还没说完就开口了（重叠/抢话，提前的毫秒数）。「回应时长」= 你第一声到最后一声（之后静音 0.9 秒判定说完）。「总完成」= 对方音频结束 → 你回应结束（可正可负）。音频提示时刻已用 <code>outputLatency</code> 修正；麦克风采集约有 10–30 ms 延迟。开始前会先用约 0.6 秒校准环境噪声；没有开口、声音太短（&lt;150 ms）会自动重试本句、不计入。<br>
+    <b>两种回应模式（用于拆解「思考」与「发声」）：</b>「自由回应」= 听清题目 + 思考/组织回答 + 发声启动；「固定回应」= 无论听到什么都只答「好的」= 察觉对方说完 + 发声启动（不含内容构思）。两者响应启动的差值 ≈ 思考/内容构思时间；再和反应速度测试的「开口发声」模式（听到「嘟」立刻发一声，无语言内容）对比，还能进一步分出语音运动启动与语言规划各自的成本。<br>
     <b>参照：</b>真实日常对话里人类轮次间隔中位数约 200 ms（简单回应，文献参考）；本测试的指令/问句含一定思考与组织内容，数值通常会更大。机器参照：本机流式模型 EOS→完整转写 P50 为 89–458 ms；DeepSeek ASR 识别延迟 P50 ≈ 1109 ms、P95 ≈ 1602 ms；DeepSeek TTS 可听首音 TTFA P50 ≈ 1373 ms。一次语音对话的响应 ≈ ASR 尾延迟 + 思考/生成 + TTS 首音；人类回应含听觉理解、思考与发声启动，仅作量级对比。</p>
   </section>
 </div>
@@ -200,7 +208,7 @@
 
 const $ = (id) => document.getElementById(id);
 const els = {
-  scope: $("scope"), hdStart: $("hdStart"), hdStop: $("hdStop"),
+  scope: $("scope"), mode: $("mode"), hdStart: $("hdStart"), hdStop: $("hdStop"),
   hdHint: $("hdHint"), hdStage: $("hdStage"),
   hdBar: $("hdBar"), hdAudioTime: $("hdAudioTime"), hdStateLabel: $("hdStateLabel"),
   hdGapP50: $("hdGapP50"), hdGapP95: $("hdGapP95"), hdVoiceP50: $("hdVoiceP50"), hdOverlap: $("hdOverlap"),
@@ -216,6 +224,7 @@ const MACHINE_REFS = [
 
 const hd = {
   running: false,
+  mode: "free",     // free | fixed (always reply 「好的」)
   phase: "idle",     // idle | calibrate | prepare | playing | after | between | done
   queue: [],
   total: 0,
@@ -309,6 +318,7 @@ function refreshButtons() {
   els.hdStart.disabled = hd.running || !hdPrompts.length;
   els.hdStop.disabled = !hd.running;
   els.scope.disabled = hd.running;
+  els.mode.disabled = hd.running;
 }
 
 function setStage(text, cls) {
@@ -423,11 +433,15 @@ function hdRenderSummary() {
   els.hdGapP95.textContent = fmtGap(st.gap_p95);
   els.hdVoiceP50.textContent = Math.round(st.voice_p50) + " ms";
   els.hdOverlap.innerHTML = st.overlaps + " <small>次 / " + st.n + " 句</small>";
+  const modeLabel = hd.mode === "fixed" ? "固定回应（只答「好的」）" : "自由回应";
   const lines = [
-    "你的对话响应（有效 " + st.n + " 句）：响应启动延迟中位数 " + fmtGap(st.gap_p50) +
+    "你的对话响应 · " + modeLabel + "（有效 " + st.n + " 句）：响应启动延迟中位数 " + fmtGap(st.gap_p50) +
       "（P95 " + fmtGap(st.gap_p95) + "，范围 " + fmtGap(st.gap_min) + " ~ " + fmtGap(st.gap_max) +
       "）· 回应时长中位数 " + Math.round(st.voice_p50) + " ms（P95 " + Math.round(st.voice_p95) +
       " ms）· 提前开口（重叠）" + st.overlaps + " 次",
+    hd.mode === "fixed"
+      ? "固定回应只测「察觉对方说完 + 发声启动」，不含内容构思；与自由回应的启动延迟差值 ≈ 听清题目后思考/组织回答的时间"
+      : "自由回应含听清 + 思考组织 + 发声启动；切到「固定回应」测纯发声启动，两者启动延迟差值 ≈ 思考/内容构思时间",
     "文献参考：真实日常对话里人类轮次间隔中位数约 200 ms（多为简单回应）；本测试的指令/问句含思考与组织内容，数值通常更大",
   ].concat(MACHINE_REFS);
   els.hdCompare.innerHTML = "";
@@ -643,7 +657,12 @@ function hdStartPlayback(buf) {
   hd.timers.push(setTimeout(() => {
     if (!hd.running || hd.phase !== "playing") return;
     setStateLabel("对方说话中");
-    setStage("对方正在说话…听完后自然回应（也可以中途抢话）", "playing");
+    setStage(
+      hd.mode === "fixed"
+        ? "对方正在说话…（固定回应：听完立刻答「好的」）"
+        : "对方正在说话…听完后自然回应（也可以中途抢话）",
+      "playing"
+    );
     hdStartProgress();
     refreshButtons();
   }, Math.max(0, hd.audioStartPerf - performance.now())));
@@ -654,7 +673,12 @@ function hdStartPlayback(buf) {
     els.hdAudioTime.textContent = "对方音频 " + hd.audioDurS.toFixed(2) + " s 已结束";
     if (hd.onsetCtx === null) {
       setStateLabel("对方说完了 · 等待回应");
-      setStage("对方说完了！请立刻用平时的方式回应；说完停顿约 1 秒自动结束", "after");
+      setStage(
+        hd.mode === "fixed"
+          ? "对方说完了！请立刻回答「好的」；说完停顿约 1 秒自动结束"
+          : "对方说完了！请立刻用平时的方式回应；说完停顿约 1 秒自动结束",
+        "after"
+      );
     } else {
       setStateLabel("回应中");
       setStage("对方说完了，你已经在回应…说完停顿约 1 秒自动结束", "after");
@@ -684,7 +708,12 @@ async function hdNextTrial() {
   els.hdAudioTime.textContent = "对方还未开口";
   setStateLabel("准备中");
   hdUpdateHint();
-  setStage("第 " + (hd.index + 1) + " / " + hd.total + " 句：准备…（建议戴耳机）对方马上开口", "wait");
+  const fixed = hd.mode === "fixed";
+  setStage(
+    "第 " + (hd.index + 1) + " / " + hd.total + " 句：准备…（建议戴耳机）" +
+    (fixed ? "固定回应模式：无论听到什么都只答「好的」，越快越好" : "对方马上开口，听完自然回应"),
+    "wait"
+  );
   refreshButtons();
   const pair = await Promise.all([hdDelay(900), hdGetBuffer(item)]);
   if (!hd.running || hd.phase !== "prepare" || hd.current !== item) return;
@@ -709,6 +738,7 @@ async function hdStartTest() {
     list = want.map((id) => hdPrompts.find((p) => p.id === id)).filter(Boolean);
   }
   if (!list.length) return;
+  hd.mode = els.mode.value === "fixed" ? "fixed" : "free";
   hd.queue = list;
   hd.total = list.length;
   hd.index = 0;

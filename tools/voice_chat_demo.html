@@ -1,0 +1,1001 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DelayBench · 端到端语音对话 Demo</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --ink: #18212f;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --accent: #2563eb;
+    --accent-soft: #e8f0fe;
+    --ok: #16a34a;
+    --ok-soft: #e7f6ec;
+    --warn: #d97706;
+    --warn-soft: #fdf3e2;
+    --err: #dc2626;
+    --err-soft: #fdecec;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 940px; margin: 0 auto; padding: 28px 20px 56px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  header img { width: 44px; height: 44px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .2px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  }
+  .notice {
+    font-size: 13px;
+    color: var(--muted);
+    background: #eef2f7;
+    border-radius: 10px;
+    padding: 10px 13px;
+    margin-bottom: 12px;
+    line-height: 1.7;
+  }
+  .notice.warn { background: var(--warn-soft); color: #92400e; }
+  .notice.err { background: var(--err-soft); color: #991b1b; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+  .checks { display: flex; flex-direction: column; gap: 4px; justify-content: center; padding-bottom: 4px; }
+  .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); font-weight: 500; cursor: pointer; user-select: none; }
+  .chk input { width: 15px; height: 15px; accent-color: var(--accent); margin: 0; }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 190px; }
+  label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  select {
+    appearance: none;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 8px 30px 8px 11px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    width: 100%;
+    cursor: pointer;
+  }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button {
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 10px;
+    padding: 10px 18px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background .12s, opacity .12s, border-color .12s;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+  .btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+  .btn-ghost:hover:not(:disabled) { border-color: #cbd5e1; background: #f8fafc; }
+  .btn-danger { background: #0f172a; color: #fff; }
+  .btn-danger:hover:not(:disabled) { background: #1e293b; }
+  .link-btn { border: 0; background: none; color: var(--accent); padding: 2px 4px; font-size: 12px; font-weight: 600; }
+  .link-btn:hover:not(:disabled) { text-decoration: underline; }
+  .live-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; gap: 12px; }
+  .live-head h2 { font-size: 14px; margin: 0; color: var(--muted); font-weight: 600; letter-spacing: .3px; }
+  .vc-stage {
+    min-height: 66px; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line);
+    background: #fbfcfe; font-size: 17px; font-weight: 650;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .vc-stage.wait { color: var(--muted); }
+  .vc-stage.playing { background: var(--accent-soft); border-color: #bfd4fb; color: #1d4ed8; }
+  .vc-stage.speaking { background: var(--ok-soft); border-color: #b7e3c4; color: var(--ok); }
+  .vc-stage.early { background: var(--err-soft); border-color: #f3c1c1; color: var(--err); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+  .stat { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  .stat .k { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .3px; }
+  .stat .v { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .stat .v small { font-size: 11px; font-weight: 500; color: var(--muted); }
+  .chat { display: flex; flex-direction: column; gap: 10px; }
+  .chat:empty { display: none; }
+  .bubble { max-width: 86%; padding: 10px 13px; border-radius: 12px; font-size: 15px; line-height: 1.6; word-break: break-word; }
+  .bubble .who { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 2px; letter-spacing: .3px; }
+  .bubble.user { background: var(--accent-soft); align-self: flex-end; }
+  .bubble.assistant { background: #f1f5f9; align-self: flex-start; }
+  .bubble.pending .txt { color: #94a3b8; }
+  .empty { color: #94a3b8; font-size: 13px; padding: 4px 2px; }
+  .table-wrap { margin-top: 14px; overflow-x: auto; }
+  .vc-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .vc-table th {
+    text-align: left; font-size: 11px; color: var(--muted); font-weight: 600;
+    letter-spacing: .3px; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  .vc-table td { padding: 8px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
+  .vc-table td.num { text-align: right; white-space: nowrap; }
+  .vc-table td.txt { min-width: 190px; max-width: 260px; word-break: break-word; }
+  .vc-table .say { font-size: 13px; }
+  .vc-table .ans { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .vc-table .err { color: var(--err); font-size: 12px; }
+  .vc-table tbody:empty { display: none; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.7; margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .note b { color: #475569; font-weight: 600; }
+  .note code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
+  @media (max-width: 640px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .vc-stage { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/favicon.ico" alt="">
+    <div>
+      <h1>DelayBench · 端到端语音对话 Demo</h1>
+      <div class="sub">ASR（本地 Zipformer 流式 / DeepSeek ASR） → DeepSeek Flash → TTS（本地 MOSS-TTS-Nano 流式 / DeepSeek TTS），可选组合对比端到端延迟</div>
+    </div>
+  </header>
+
+  <div id="vcConfig" class="notice">正在连接服务…</div>
+  <div class="notice">点击「开始对话」后直接说话，说完停顿约 0.8 秒会自动断句，助手识别、思考并流式播报回答；回答播完后自动继续聆听。建议戴耳机（避免外放声音被麦克风拾取，也让回声消除更干净）。</div>
+
+  <section class="card">
+    <div class="controls">
+      <div class="field" style="min-width:250px">
+        <label for="asrProvider">识别引擎（ASR）</label>
+        <select id="asrProvider">
+          <option value="local">本地 Zipformer 流式（CPU）</option>
+          <option value="deepseek">DeepSeek ASR（云端一次性）</option>
+        </select>
+      </div>
+      <div class="field" style="min-width:250px">
+        <label for="ttsProvider">合成引擎（TTS）</label>
+        <select id="ttsProvider">
+          <option value="moss">MOSS-TTS-Nano 本地流式（CPU）</option>
+          <option value="deepseek">DeepSeek TTS 云端流式（stella）</option>
+        </select>
+      </div>
+      <div class="checks">
+        <label class="chk" title="本地流式 ASR 的 partial 文本稳定 0.25 秒且静音达到 0.6 秒就断句（默认要等静音 0.8 秒）"><input type="checkbox" id="smartEndpoint"> 智能端点（partial 稳定 + 短静音）</label>
+        <label class="chk" title="静音等待期间 partial 文本稳定 180ms 就提前用它请求 LLM；最终文本一致则直接采用，否则取消重发"><input type="checkbox" id="speculate"> partial 投机请求 LLM</label>
+      </div>
+      <div class="field" style="min-width:170px">
+        <label for="silenceMs">自动断句静音</label>
+        <select id="silenceMs">
+          <option value="600">0.6 秒</option>
+          <option value="800" selected>0.8 秒（推荐）</option>
+          <option value="1000">1.0 秒</option>
+        </select>
+      </div>
+      <div class="buttons">
+        <button id="vcStart" class="btn-primary" type="button" disabled>开始对话</button>
+        <button id="vcEndTurn" class="btn-ghost" type="button" disabled>结束本句</button>
+        <button id="vcStop" class="btn-danger" type="button" disabled>停止</button>
+        <button id="vcClear" class="link-btn" type="button">清空对话</button>
+      </div>
+    </div>
+    <div id="vcStage" class="vc-stage wait" style="margin-top:14px">点击「开始对话」，然后直接说话</div>
+    <div class="stats">
+      <div class="stat"><div class="k">端到端首音 P50（说完→助手开口）</div><div class="v" id="vcE2eP50">—</div></div>
+      <div class="stat"><div class="k">端到端首音 P95</div><div class="v" id="vcE2eP95">—</div></div>
+      <div class="stat"><div class="k">断句触发→首音 P50</div><div class="v" id="vcEndTurnP50">—</div></div>
+      <div class="stat"><div class="k">已完成轮数</div><div class="v" id="vcTurns">—</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="live-head">
+      <h2>对话</h2>
+      <span id="vcHint" class="sub"></span>
+    </div>
+    <div id="chat" class="chat"></div>
+    <div id="chatEmpty" class="empty">还没有对话。点击「开始对话」说一句话，比如「帮我查一下明天的天气」。用户说的话由本地 Zipformer 流式识别，回答由 DeepSeek Flash 生成、MOSS-TTS-Nano 本地合成并播放。</div>
+  </section>
+
+  <section class="card">
+    <div class="live-head">
+      <h2>延迟明细（按轮）</h2>
+      <span class="sub">端到端首音 = 浏览器实测「你说完 → 助手第一个可听声音」；其余为服务端各阶段耗时</span>
+    </div>
+    <div class="table-wrap">
+      <table class="vc-table">
+        <thead>
+          <tr>
+            <th>#</th><th>引擎</th><th>用户说 / 助手回答</th>
+            <th style="text-align:right">端到端 说完→首音</th><th style="text-align:right">断句→首音</th>
+            <th style="text-align:right">服务端 断句→首包</th><th style="text-align:right">ASR 收尾</th>
+            <th style="text-align:right">LLM 首字</th><th style="text-align:right">LLM 完成</th>
+            <th style="text-align:right">TTS 连接/启动</th><th style="text-align:right">TTS 首包</th><th style="text-align:right">TTS 总耗时</th>
+            <th style="text-align:right">音频 / RTF</th>
+          </tr>
+        </thead>
+        <tbody id="vcRows"></tbody>
+      </table>
+    </div>
+    <p class="note"><b>优化开关：</b>「智能端点」仅在本地流式 ASR 下生效——partial 文本稳定 ≥0.25s、静音达到 0.6s 且不以逗号/连词等未完成词结尾时提前断句（否则仍按右侧静音阈值等待）；「partial 投机请求 LLM」会在检测到说话停顿（静音帧）且 partial 稳定后在静音等待期间就提前用当前 partial 发起 DeepSeek 请求（partial 继续更新会取消并用新 partial 重新投机），最终转写与 partial 归一化一致则直接采用（省下重叠的那段 TTFT），不一致则取消并按最终文本重新请求（表中标记「投机命中/未命中」）。两项都关闭即为基线。每次开始对话时选择的开关会在该次对话中保持。</p>
+    <p class="note"><b>计时定义：</b>「说完」在自动断句时取最后一块有声语音的结束时刻（再等静音超过阈值后才发出结束信号），手动时取点击「结束本句」的时刻；「首音」按 <code>AudioContext.outputLatency</code> 修正并计入 MOSS 输出的前导静音，是浏览器实测的助手第一声可听时刻，可直接和人类的对话响应延迟（P50 ≈ 0.7 s）对比。「断句→首音」从浏览器发出结束信号算起。「服务端 断句→首包」= 服务端收到 end_turn → 发出第一块 TTS PCM，≈ ASR 收尾 + LLM 首个可合成片段 + TTS 首包。「LLM 首字」= DeepSeek 返回第一个内容 token 的时间；「LLM 首片」= 凑够第一段可送入 TTS 的文本的时间；MOSS 按文本片段（句末标点/逗号/长度）流式合成。</p>
+  </section>
+</div>
+
+<script>
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  vcConfig: $("vcConfig"), silenceMs: $("silenceMs"),
+  asrProvider: $("asrProvider"), ttsProvider: $("ttsProvider"),
+  smartEndpoint: $("smartEndpoint"), speculate: $("speculate"),
+  vcStart: $("vcStart"), vcEndTurn: $("vcEndTurn"), vcStop: $("vcStop"), vcClear: $("vcClear"),
+  vcStage: $("vcStage"), vcE2eP50: $("vcE2eP50"), vcE2eP95: $("vcE2eP95"),
+  vcEndTurnP50: $("vcEndTurnP50"), vcTurns: $("vcTurns"), vcHint: $("vcHint"),
+  chat: $("chat"), chatEmpty: $("chatEmpty"), vcRows: $("vcRows"),
+};
+
+const SMART_STABLE_MS = 250;
+const SMART_SILENCE_MS = 600;
+// Don't smart-endpoint on a clearly unfinished clause.
+const INCOMPLETE_RE = /[，,、：:；;]$|(然后|如果|因为|所以|但是|而且|或者|还有|接着|请|把|的|和|在|跟)$/;
+
+const ENGINE_LABELS = {
+  asr: { local: "本地Zip", deepseek: "DeepSeek ASR" },
+  tts: { moss: "MOSS", deepseek: "DeepSeek TTS" },
+};
+
+const vc = {
+  ws: null,
+  connecting: null,
+  started: false,
+  state: "idle",          // idle | calibrating | listening | processing | speaking
+  config: null,
+  configReady: false,
+  ctx: null,
+  stream: null,
+  source: null,
+  node: null,
+  sink: null,
+  playbackSources: new Set(),
+  nextPlayTime: 0,
+  ttsSampleRate: 48000,
+  calibLevels: [],
+  threshold: 0.02,
+  listeningActive: false,
+  speakingDetected: false,
+  silenceFrames: 0,
+  lastVoicedPerf: 0,
+  endTurnPerf: 0,
+  voiceEndPerf: 0,
+  current: null,
+  turns: [],              // completed timing results
+  resumeTimer: 0,
+  leadingSamples: 0,
+  leadingFound: false,
+  firstAudioSeen: false,
+  noticeKind: "",
+};
+
+const CAPTURE_WORKLET_CODE = `
+class CaptureProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.ratio = sampleRate / 16000;
+    this.frameSize = 1600;
+    this.buf = [];
+    this.need = Math.ceil(this.frameSize * this.ratio) + 1;
+    this.drop = Math.max(1, Math.floor(this.frameSize * this.ratio));
+  }
+  process(inputs) {
+    const input = inputs[0] && inputs[0][0];
+    if (input) {
+      for (let i = 0; i < input.length; i++) this.buf.push(input[i]);
+    }
+    while (this.buf.length >= this.need) {
+      const out = new Int16Array(this.frameSize);
+      for (let j = 0; j < this.frameSize; j++) {
+        const p = j * this.ratio;
+        const i0 = Math.floor(p);
+        const frac = p - i0;
+        const s = this.buf[i0] * (1 - frac) + this.buf[i0 + 1] * frac;
+        const c = s < -1 ? -1 : (s > 1 ? 1 : s);
+        out[j] = c < 0 ? Math.round(c * 32768) : Math.round(c * 32767);
+      }
+      this.buf.splice(0, this.drop);
+      this.port.postMessage(out.buffer, [out.buffer]);
+    }
+    return true;
+  }
+}
+registerProcessor("capture-processor", CaptureProcessor);
+`;
+
+/* ---------- helpers ---------- */
+
+function setStage(text, cls) {
+  els.vcStage.textContent = text;
+  els.vcStage.className = "vc-stage" + (cls ? " " + cls : "");
+}
+
+function vcSelectionAvailable() {
+  const c = vc.config;
+  if (!c) return false;
+  const llmOk = !!(c.llm && c.llm.available);
+  const ap = (c.asr_providers || {})[els.asrProvider.value] || {};
+  const tp = (c.tts_providers || {})[els.ttsProvider.value] || {};
+  return llmOk && !!ap.available && !!tp.available;
+}
+
+function refreshButtons() {
+  vc.configReady = vcSelectionAvailable();
+  els.vcStart.disabled = vc.started || !vc.configReady;
+  els.vcEndTurn.disabled = !vc.started || vc.state !== "listening";
+  els.vcStop.disabled = !vc.started;
+  els.asrProvider.disabled = vc.started;
+  els.ttsProvider.disabled = vc.started;
+  els.smartEndpoint.disabled = vc.started;
+  els.speculate.disabled = vc.started;
+}
+
+function setHint(text) { els.vcHint.textContent = text || ""; }
+
+function msText(v) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+  return Math.round(Number(v)) + " ms";
+}
+
+function sortedNums(arr) { return arr.slice().sort((a, b) => a - b); }
+function medianOf(s) { return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; }
+function pctOf(s, p) { return s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))]; }
+
+/* ---------- websocket ---------- */
+
+function connectWs() {
+  if (vc.ws && vc.ws.readyState === WebSocket.OPEN) return Promise.resolve(vc.ws);
+  if (vc.connecting) return vc.connecting;
+  vc.connecting = new Promise((resolve, reject) => {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    let sock;
+    try { sock = new WebSocket(proto + "//" + location.host + "/"); }
+    catch (err) { vc.connecting = null; reject(err); return; }
+    sock.binaryType = "arraybuffer";
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true; vc.connecting = null;
+        try { sock.close(); } catch (_) {}
+        reject(new Error("连接服务超时"));
+      }
+    }, 8000);
+    sock.onopen = () => {
+      settled = true; clearTimeout(timer); vc.connecting = null;
+      vc.ws = sock; resolve(sock);
+    };
+    sock.onmessage = (event) => {
+      if (typeof event.data !== "string") return;
+      let msg;
+      try { msg = JSON.parse(event.data); } catch (_) { return; }
+      vcOnMessage(msg);
+    };
+    sock.onerror = () => {
+      if (!settled) {
+        settled = true; clearTimeout(timer); vc.connecting = null;
+        reject(new Error("无法连接本地服务"));
+      }
+    };
+    sock.onclose = () => {
+      if (vc.ws === sock) vc.ws = null;
+      if (!settled) {
+        settled = true; clearTimeout(timer); vc.connecting = null;
+        reject(new Error("无法连接本地服务"));
+      }
+      if (vc.started) {
+        setStage("连接已断开", "early");
+        vcStop(true);
+      }
+    };
+  });
+  return vc.connecting;
+}
+
+/* ---------- microphone & playback ---------- */
+
+async function vcInitAudio() {
+  const audio = {
+    channelCount: 1,
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+  };
+  vc.ctx = new AudioContext();
+  if (vc.ctx.state === "suspended") await vc.ctx.resume();
+  try {
+    vc.stream = await navigator.mediaDevices.getUserMedia({ audio });
+  } catch (err) {
+    vc.cleanupAudio();
+    throw err;
+  }
+  const blob = new Blob([CAPTURE_WORKLET_CODE], { type: "application/javascript" });
+  const url = URL.createObjectURL(blob);
+  try { await vc.ctx.audioWorklet.addModule(url); }
+  finally { URL.revokeObjectURL(url); }
+  vc.source = vc.ctx.createMediaStreamSource(vc.stream);
+  vc.node = new AudioWorkletNode(vc.ctx, "capture-processor");
+  vc.node.port.onmessage = (event) => vcOnFrame(new Int16Array(event.data));
+  vc.sink = vc.ctx.createGain();
+  vc.sink.gain.value = 0;
+  vc.source.connect(vc.node);
+  vc.node.connect(vc.sink);
+  vc.sink.connect(vc.ctx.destination);
+}
+
+vc.cleanupAudio = function () {
+  for (const src of vc.playbackSources) { try { src.stop(); src.disconnect(); } catch (_) {} }
+  vc.playbackSources.clear();
+  vc.nextPlayTime = 0;
+  if (vc.node) { try { vc.node.port.onmessage = null; vc.node.disconnect(); } catch (_) {} vc.node = null; }
+  if (vc.sink) { try { vc.sink.disconnect(); } catch (_) {} vc.sink = null; }
+  if (vc.source) { try { vc.source.disconnect(); } catch (_) {} vc.source = null; }
+  if (vc.stream) { vc.stream.getTracks().forEach((t) => t.stop()); vc.stream = null; }
+  if (vc.ctx) { const c = vc.ctx; vc.ctx = null; c.close().catch(() => {}); }
+};
+
+function vcOnFrame(pcm) {
+  if (!vc.started) return;
+  const now = performance.now();
+  if (vc.state === "calibrating") {
+    let sum = 0;
+    for (let i = 0; i < pcm.length; i++) { const x = pcm[i] / 32768; sum += x * x; }
+    vc.calibLevels.push(Math.sqrt(sum / pcm.length));
+    if (vc.calibLevels.length >= 5) {
+      const avg = vc.calibLevels.reduce((a, b) => a + b, 0) / vc.calibLevels.length;
+      vc.threshold = Math.max(0.015, avg * 4 + 0.005);
+      vcBeginListening();
+    }
+    return;
+  }
+  if (vc.state !== "listening" || !vc.listeningActive) return;
+  if (vc.ws && vc.ws.readyState === WebSocket.OPEN) vc.ws.send(pcm.buffer);
+  let sum = 0;
+  for (let i = 0; i < pcm.length; i++) { const x = pcm[i] / 32768; sum += x * x; }
+  const rms = Math.sqrt(sum / pcm.length);
+  const voiced = rms > vc.threshold;
+  const silenceMs = Number(els.silenceMs.value) || 800;
+  if (voiced) {
+    if (!vc.speakingDetected) {
+      vc.speakingDetected = true;
+      const curProv = vc.current ? vc.current.asrProvider : "local";
+      setStage(
+        curProv === "deepseek"
+          ? "听到你在说话…（DeepSeek ASR 说完后一次性识别；静音约 " + (silenceMs / 1000) + " 秒自动结束）"
+          : "听到你在说话…（说完停顿约 " + (silenceMs / 1000) + " 秒自动结束）",
+        "playing"
+      );
+      refreshButtons();
+    }
+    vc.silenceFrames = 0;
+    vc.lastVoicedPerf = now;
+  } else if (vc.speakingDetected) {
+    vc.silenceFrames += 1;
+    const silenceElapsed = vc.silenceFrames * 100;
+    let endNow = silenceElapsed >= Math.max(300, silenceMs);
+    let reason = "silence";
+    if (!endNow && vc.current && vc.current.smartEndpoint) {
+      const partial = (vc.current.partialText || "").trim();
+      if (
+        partial &&
+        !INCOMPLETE_RE.test(partial) &&
+        performance.now() - vc.current.partialChangedPerf >= SMART_STABLE_MS &&
+        silenceElapsed >= SMART_SILENCE_MS
+      ) {
+        endNow = true;
+        reason = "smart";
+      }
+    }
+    if (endNow) {
+      vcEndTurn(true, reason);
+    } else {
+      vcMaybeSpeculate(performance.now());
+    }
+  }
+}
+
+function vcMaybeSpeculate(now) {
+  const cur = vc.current;
+  if (!cur || !cur.speculate || !vc.speakingDetected) return;
+  if (vc.state !== "listening" || vc.silenceFrames < 1) return;
+  const text = (cur.partialText || "").trim();
+  if (!text || text === cur.specSentText) return;
+  cur.specSentText = text;
+  if (vc.ws && vc.ws.readyState === WebSocket.OPEN) {
+    try { vc.ws.send(JSON.stringify({ type: "speculate", text })); } catch (_) {}
+  }
+}
+
+/* ---------- conversation flow ---------- */
+
+function vcBeginListening() {
+  if (!vc.started) return;
+  if (vc.resumeTimer) { clearTimeout(vc.resumeTimer); vc.resumeTimer = 0; }
+  if (!vc.ws || vc.ws.readyState !== WebSocket.OPEN) {
+    setStage("与服务的连接已断开", "early");
+    vcStop(true);
+    return;
+  }
+  vc.state = "listening";
+  vc.listeningActive = true;
+  vc.speakingDetected = false;
+  vc.silenceFrames = 0;
+  vc.lastVoicedPerf = 0;
+  const asrProvider = els.asrProvider.value;
+  const ttsProvider = els.ttsProvider.value;
+  const smart = els.smartEndpoint.checked && asrProvider === "local";
+  const speculate = els.speculate.checked && asrProvider === "local";
+  vc.current = {
+    index: vc.turns.length + 1,
+    userText: "",
+    assistantText: "",
+    asrProvider,
+    ttsProvider,
+    smartEndpoint: smart,
+    speculate,
+    partialText: "",
+    partialChangedPerf: performance.now(),
+    specSentText: "",
+    endReason: null,
+    listItem: null,
+    userEl: null,
+    assistantEl: null,
+    firstAudioScheduled: false,
+    audioSeen: false,
+  };
+  vc.ws.send(JSON.stringify({
+    type: "start_turn",
+    asr_provider: asrProvider,
+    tts_provider: ttsProvider,
+    speculate: !!speculate,
+  }));
+  const silenceSec = (Number(els.silenceMs.value) || 800) / 1000;
+  let listenNote;
+  if (asrProvider === "deepseek") {
+    listenNote = "DeepSeek ASR 一次性识别，说完后返回文本；静音约 " + silenceSec + " 秒自动结束";
+  } else if (smart) {
+    listenNote = "智能端点已启用：partial 稳定 0.25s + 静音 0.6s 即断句" + (speculate ? "；静音等待期间会用当前 partial 提前投机请求 LLM" : "");
+  } else {
+    listenNote = "说完停顿约 " + silenceSec + " 秒自动结束" + (speculate ? "；partial 稳定时提前投机请求 LLM" : "");
+  }
+  setStage("正在聆听…可以直接说话（" + listenNote + "）", "wait");
+  refreshButtons();
+}
+
+function vcEndTurn(auto, reason) {
+  if (!vc.started || !vc.listeningActive || vc.state !== "listening") return;
+  if (!vc.ws || vc.ws.readyState !== WebSocket.OPEN) return;
+  const now = performance.now();
+  vc.listeningActive = false;
+  vc.state = "processing";
+  vc.endTurnPerf = now;
+  vc.voiceEndPerf = auto ? (vc.lastVoicedPerf + 100) : now;
+  if (vc.current) {
+    vc.current.endTurnPerf = vc.endTurnPerf;
+    vc.current.voiceEndPerf = vc.voiceEndPerf;
+    vc.current.auto = !!auto;
+    vc.current.endReason = reason || (auto ? "silence" : "manual");
+  }
+  const sentSilenceMs = auto ? Math.max(0, vc.silenceFrames * 100) : 0;
+  try { vc.ws.send(JSON.stringify({ type: "end_turn", silence_ms: sentSilenceMs })); } catch (_) {}
+  setStage(
+    reason === "smart"
+      ? "智能端点已触发，正在识别并生成回答…"
+      : (auto ? "检测到静音，正在识别并生成回答…" : "正在识别并生成回答…"),
+    "playing"
+  );
+  refreshButtons();
+}
+
+function vcEnsureUserBubble(cur) {
+  if (cur.listItem) return;
+  const item = document.createElement("div");
+  item.className = "bubble user";
+  const who = document.createElement("span");
+  who.className = "who";
+  who.textContent = "你（" + ((cur.asrProvider === "deepseek") ? "DeepSeek ASR 云端一次性识别" : "本地 Zipformer 流式识别") + "）";
+  const txt = document.createElement("span");
+  txt.className = "txt";
+  txt.textContent = "…";
+  item.appendChild(who);
+  item.appendChild(txt);
+  els.chat.appendChild(item);
+  cur.listItem = item;
+  cur.userEl = txt;
+  els.chatEmpty.style.display = "none";
+}
+
+function vcEnsureAssistantBubble(cur) {
+  if (cur.assistantEl) return;
+  vcEnsureUserBubble(cur);
+  const item = document.createElement("div");
+  item.className = "bubble assistant pending";
+  const who = document.createElement("span");
+  who.className = "who";
+  who.textContent = "助手（DeepSeek Flash + " + ((cur.ttsProvider === "deepseek") ? "DeepSeek TTS 云端" : "MOSS-TTS-Nano 本地") + "）";
+  const txt = document.createElement("span");
+  txt.className = "txt";
+  txt.textContent = "…";
+  item.appendChild(who);
+  item.appendChild(txt);
+  els.chat.appendChild(item);
+  cur.assistantEl = txt;
+  cur.assistantItem = item;
+}
+
+function vcOnMessage(msg) {
+  const cur = vc.current;
+  switch (msg.type) {
+    case "hello": {
+      vc.config = msg;
+      const llm = msg.llm || {};
+      const asrP = msg.asr_providers || {};
+      const ttsP = msg.tts_providers || {};
+      const fillSelect = (sel, providers) => {
+        const prev = sel.value;
+        sel.innerHTML = "";
+        for (const [key, info] of Object.entries(providers)) {
+          const opt = document.createElement("option");
+          opt.value = key;
+          opt.textContent = (info.label || key) + (info.available ? "" : "（不可用）");
+          opt.disabled = !info.available;
+          sel.appendChild(opt);
+        }
+        if ([...sel.options].some((o) => o.value === prev && !o.disabled)) sel.value = prev;
+      };
+      fillSelect(els.asrProvider, asrP);
+      fillSelect(els.ttsProvider, ttsP);
+      const localAsr = (asrP.local || {}).label || msg.asr.model;
+      const dsAsr = asrP.deepseek || {};
+      const mossTts = ttsP.moss || {};
+      const dsTts = ttsP.deepseek || {};
+      const parts = [
+        "LLM：" + llm.model + "（" + (llm.available ? "可用" + (llm.credential_source ? "，凭据来自 " + llm.credential_source : "") : "不可用：" + (llm.reason || "未知")) + "，thinking " + llm.thinking + "）",
+        "本地 ASR：" + localAsr,
+        "DeepSeek ASR：" + (dsAsr.available ? "可用" : "不可用：" + (dsAsr.reason || "未知")),
+        "MOSS-TTS-Nano：" + (mossTts.available ? (mossTts.label || "可用") : "不可用：" + (mossTts.error || "未知")),
+        "DeepSeek TTS：" + (dsTts.available ? (dsTts.label || "可用") : "不可用：" + (dsTts.reason || "未知")),
+      ];
+      els.vcConfig.textContent = parts.join(" · ");
+      els.vcConfig.className = "notice" + (vcSelectionAvailable() ? "" : " warn");
+      refreshButtons();
+      break;
+    }
+    case "turn_started":
+      break;
+    case "asr_partial":
+      if (!cur) break;
+      cur.userText = msg.text || "";
+      cur.partialText = cur.userText;
+      cur.partialChangedPerf = performance.now();
+      if (vc.silenceFrames >= 1 && vc.state === "listening" && vc.listeningActive) {
+        vcMaybeSpeculate(performance.now());
+      }
+      vcEnsureUserBubble(cur);
+      cur.userEl.textContent = cur.userText || "…";
+      setStage("正在听写…「" + (cur.userText || "") + "」", "playing");
+      break;
+    case "asr_final":
+      if (!cur) break;
+      cur.userText = msg.text || "";
+      cur.asrFinalMs = msg.asr_final_ms;
+      if (cur.userText) {
+        vcEnsureUserBubble(cur);
+        cur.userEl.textContent = cur.userText;
+      }
+      if (cur.userText && !vc.config.llm.available) break;
+      if (cur.userText) {
+        vcEnsureAssistantBubble(cur);
+        setStage("识别完成，正在等待 " + (vc.config.llm.model || "LLM") + " 响应…", "playing");
+      }
+      break;
+    case "llm_delta":
+      if (!cur) break;
+      cur.assistantText = msg.text || "";
+      vcEnsureAssistantBubble(cur);
+      cur.assistantEl.textContent = cur.assistantText;
+      setStage("LLM 正在生成回答…", "playing");
+      break;
+    case "tts_start":
+      if (msg.sample_rate) vc.ttsSampleRate = Number(msg.sample_rate) || 48000;
+      setStage("MOSS-TTS-Nano 正在合成语音…", "playing");
+      break;
+    case "tts_audio":
+      if (cur) vcPlayTts(cur, msg.pcm_b64, vc.ttsSampleRate);
+      break;
+    case "error":
+      setStage(msg.message || "发生错误", "early");
+      break;
+    case "turn_done":
+      vcOnTurnDone(cur, msg);
+      break;
+    default:
+      break;
+  }
+}
+
+function vcPlayTts(cur, pcmB64, sampleRate) {
+  if (!vc.ctx) return;
+  let bytes;
+  try {
+    const bin = atob(pcmB64);
+    bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  } catch (_) { return; }
+  if (bytes.length < 2) return;
+  const pcm = new Int16Array(bytes.buffer, 0, Math.floor(bytes.length / 2));
+  // Leading-silence tracking (threshold 200 like the backend's audible TTFA meter).
+  if (!vc.leadingFound) {
+    let found = false;
+    for (let i = 0; i < pcm.length; i++) {
+      if (Math.abs(pcm[i]) > 200) { vc.leadingSamples += i; vc.leadingFound = true; found = true; break; }
+    }
+    if (!found) vc.leadingSamples += pcm.length;
+  }
+  const sr = sampleRate || 48000;
+  const buf = vc.ctx.createBuffer(1, pcm.length, sr);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < pcm.length; i++) data[i] = pcm[i] / 32768;
+  const src = vc.ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(vc.ctx.destination);
+  const nowCtx = vc.ctx.currentTime;
+  // First chunk gets a 150 ms jitter buffer so generator stalls (observed up to
+  // ~250 ms) do not cause audible underruns; later chunks are scheduled back-to-back.
+  const startAt = cur.firstAudioScheduled
+    ? Math.max(nowCtx + 0.005, vc.nextPlayTime || 0)
+    : nowCtx + 0.15;
+  if (!cur.firstAudioScheduled) {
+    cur.firstAudioScheduled = true;
+    cur.firstChunkArrivalPerf = performance.now();
+    cur.playStartCtx = startAt;
+    cur.ctxAtArrival = nowCtx;
+  }
+  src.start(startAt);
+  vc.nextPlayTime = startAt + buf.duration;
+  vc.playbackSources.add(src);
+  src.onended = () => { vc.playbackSources.delete(src); };
+  if (vc.state === "processing") vc.state = "speaking";
+  setStage("助手正在说话…", "speaking");
+  refreshButtons();
+}
+
+function vcOnTurnDone(cur, msg) {
+  if (!vc.started) return;
+  const timings = msg.timings || {};
+  const curObj = cur || { index: vc.turns.length + 1, userText: "", assistantText: "" };
+  if (msg.answer) {
+    curObj.assistantText = msg.answer;
+    vcEnsureAssistantBubble(curObj);
+    curObj.assistantEl.textContent = msg.answer;
+    if (curObj.assistantItem) curObj.assistantItem.classList.remove("pending");
+  }
+  const skipped = !!timings.skipped;
+  if (skipped) {
+    if (curObj.listItem) curObj.listItem.remove();
+    if (curObj.assistantItem) curObj.assistantItem.remove();
+    if (curObj.listItem || curObj.userEl) {
+      // nothing was recognized; also remove user bubble if empty
+      if (curObj.listItem) curObj.listItem.remove();
+    }
+    setStage("没有识别到语音，继续聆听…", "wait");
+    if (!vc.ctx) return;
+    const waitEmpty = Math.max(0, ((vc.nextPlayTime || vc.ctx.currentTime) - vc.ctx.currentTime) * 1000) + 300;
+    vc.resumeTimer = setTimeout(() => { if (vc.started) vcBeginListening(); }, waitEmpty);
+    return;
+  }
+  let e2eVoice = null;
+  let e2eEndTurn = null;
+  let leadingMs = null;
+  if (curObj.firstAudioScheduled && vc.ctx) {
+    const sr = vc.ttsSampleRate || 48000;
+    leadingMs = vc.leadingFound ? (vc.leadingSamples / sr) * 1000 : null;
+    if (leadingMs === null) leadingMs = 0;
+    const outLat = Number.isFinite(vc.ctx.outputLatency)
+      ? vc.ctx.outputLatency
+      : (Number.isFinite(vc.ctx.baseLatency) ? vc.ctx.baseLatency : 0);
+    const scheduledStartPerf = curObj.firstChunkArrivalPerf + (curObj.playStartCtx - curObj.ctxAtArrival) * 1000;
+    const audiblePerf = scheduledStartPerf + leadingMs + outLat * 1000;
+    if (curObj.voiceEndPerf !== undefined) e2eVoice = audiblePerf - curObj.voiceEndPerf;
+    if (curObj.endTurnPerf !== undefined) e2eEndTurn = audiblePerf - curObj.endTurnPerf;
+  }
+  const result = {
+    index: vc.turns.length + 1,
+    userText: curObj.userText || "",
+    assistantText: msg.answer || "",
+    asrProvider: timings.asr_provider || curObj.asrProvider || els.asrProvider.value,
+    ttsProvider: timings.tts_provider || curObj.ttsProvider || els.ttsProvider.value,
+    endReason: curObj.endReason || null,
+    speculate: !!curObj.speculate,
+    timings,
+    error: msg.error || timings.error || null,
+    e2eVoiceMs: e2eVoice,
+    e2eEndTurnMs: e2eEndTurn,
+    leadingSilenceMs: leadingMs,
+  };
+  vc.turns.push(result);
+  vcAddRow(result);
+  vcRenderSummary();
+  let extra = "";
+  if (timings.speculation === "hit") {
+    extra = " · 投机命中（LLM 提前 " + Math.round(timings.spec_overlap_ms || 0) + " ms 发起）";
+  } else if (timings.speculation === "miss") {
+    extra = " · 投机未命中（已按最终文本重新请求）";
+  }
+  if (result.endReason === "smart") extra += " · 智能端点";
+  if (result.error) {
+    setStage("本轮失败：" + result.error, "early");
+  } else if (e2eVoice !== null) {
+    setStage(
+      "本轮完成：你说完 → 助手首音 " + Math.round(e2eVoice) + " ms（断句触发→首音 " + Math.round(e2eEndTurn) +
+      " ms · 服务端断句→首包 " + msText(timings.server_e2e_first_audio_ms) + "）" + extra,
+      "speaking"
+    );
+  } else {
+    setStage("本轮完成（没有音频输出：" + (timings.tts_error || timings.error || "未知") + "）", "early");
+  }
+  const curPlay = vc.ctx ? vc.ctx.currentTime : 0;
+  const waitMs = Math.max(0, ((vc.nextPlayTime || curPlay) - curPlay) * 1000) + 280;
+  vc.resumeTimer = setTimeout(() => { if (vc.started) vcBeginListening(); }, waitMs);
+}
+
+function vcAddRow(r) {
+  const tr = document.createElement("tr");
+  const tdNum = (value) => {
+    const td = document.createElement("td");
+    td.className = "num";
+    td.textContent = value;
+    return td;
+  };
+  tr.appendChild(tdNum(String(r.index)));
+  const tdEngine = document.createElement("td");
+  tdEngine.className = "num";
+  let engineText = (ENGINE_LABELS.asr[r.asrProvider] || r.asrProvider || "?") + " → " +
+    (ENGINE_LABELS.tts[r.ttsProvider] || r.ttsProvider || "?");
+  const tInfo = r.timings || {};
+  if (r.endReason === "smart") engineText += " · 智能端点";
+  if (tInfo.speculation === "hit") engineText += " · 投机命中(" + Math.round(tInfo.spec_overlap_ms || 0) + "ms)";
+  else if (tInfo.speculation === "miss") engineText += " · 投机未命中";
+  else if (r.speculate) engineText += " · 投机未触发";
+  tdEngine.textContent = engineText;
+  tr.appendChild(tdEngine);
+  const tdText = document.createElement("td");
+  tdText.className = "txt";
+  const say = document.createElement("div");
+  say.className = "say";
+  say.textContent = "你：" + (r.userText || "（空）");
+  tdText.appendChild(say);
+  const ans = document.createElement("div");
+  ans.className = "ans";
+  ans.textContent = "助手：" + (r.assistantText || "（空）");
+  tdText.appendChild(ans);
+  if (r.error) {
+    const err = document.createElement("div");
+    err.className = "err";
+    err.textContent = "错误：" + r.error;
+    tdText.appendChild(err);
+  }
+  tr.appendChild(tdText);
+  const t = r.timings || {};
+  tr.appendChild(tdNum(r.e2eVoiceMs === null ? "—" : Math.round(r.e2eVoiceMs) + " ms"));
+  tr.appendChild(tdNum(r.e2eEndTurnMs === null ? "—" : Math.round(r.e2eEndTurnMs) + " ms"));
+  tr.appendChild(tdNum(msText(t.server_e2e_first_audio_ms)));
+  tr.appendChild(tdNum(msText(t.asr_final_ms)));
+  tr.appendChild(tdNum(msText(t.llm_ttft_ms)));
+  tr.appendChild(tdNum(msText(t.llm_first_segment_ms)));
+  tr.appendChild(tdNum(msText(t.tts_connect_ms !== undefined ? t.tts_connect_ms : t.tts_startup_ms)));
+  tr.appendChild(tdNum(msText(t.tts_first_chunk_ms)));
+  tr.appendChild(tdNum(msText(t.tts_total_ms)));
+  tr.appendChild(tdNum(
+    t.tts_audio_ms !== undefined
+      ? (t.tts_audio_ms / 1000).toFixed(2) + " s" + (t.tts_rtf !== undefined ? " / " + t.tts_rtf : "")
+      : "—"
+  ));
+  els.vcRows.appendChild(tr);
+}
+
+function vcRenderSummary() {
+  if (!vc.turns.length) {
+    els.vcE2eP50.textContent = "—";
+    els.vcE2eP95.textContent = "—";
+    els.vcEndTurnP50.textContent = "—";
+    els.vcTurns.textContent = "—";
+    return;
+  }
+  const e2e = sortedNums(vc.turns.filter((r) => r.e2eVoiceMs !== null).map((r) => r.e2eVoiceMs));
+  const endTurn = sortedNums(vc.turns.filter((r) => r.e2eEndTurnMs !== null).map((r) => r.e2eEndTurnMs));
+  els.vcE2eP50.textContent = e2e.length ? Math.round(medianOf(e2e)) + " ms" : "—";
+  els.vcE2eP95.textContent = e2e.length ? Math.round(pctOf(e2e, 0.95)) + " ms" : "—";
+  els.vcEndTurnP50.textContent = endTurn.length ? Math.round(medianOf(endTurn)) + " ms" : "—";
+  els.vcTurns.textContent = vc.turns.length + " 轮";
+}
+
+/* ---------- start / stop / clear ---------- */
+
+async function vcStart() {
+  if (vc.started || !vc.configReady) return;
+  try {
+    await connectWs();
+    await vcInitAudio();
+  } catch (err) {
+    vc.cleanupAudio();
+    setStage("无法开始：" + (err && err.message ? err.message : err), "early");
+    return;
+  }
+  vc.started = true;
+  vc.state = "calibrating";
+  vc.calibLevels = [];
+  vc.listeningActive = false;
+  setStage("正在校准环境噪声，请保持安静…", "wait");
+  setHint("校准约 0.5 秒后自动开始聆听");
+  refreshButtons();
+}
+
+function vcStop(silent) {
+  vc.started = false;
+  vc.state = "idle";
+  vc.listeningActive = false;
+  if (vc.resumeTimer) { clearTimeout(vc.resumeTimer); vc.resumeTimer = 0; }
+  vc.cleanupAudio();
+  if (vc.ws && vc.ws.readyState === WebSocket.OPEN) {
+    try { vc.ws.send(JSON.stringify({ type: "stop" })); } catch (_) {}
+  }
+  if (!silent) setStage("已停止。点击「开始对话」可再次开始。", "wait");
+  setHint("");
+  refreshButtons();
+}
+
+function vcClear() {
+  vc.turns = [];
+  els.chat.innerHTML = "";
+  els.vcRows.innerHTML = "";
+  els.chatEmpty.style.display = "";
+  vcRenderSummary();
+  if (vc.ws && vc.ws.readyState === WebSocket.OPEN) {
+    try { vc.ws.send(JSON.stringify({ type: "reset_history" })); } catch (_) {}
+  }
+}
+
+els.asrProvider.addEventListener("change", () => {
+  if (vc.config) els.vcConfig.className = "notice" + (vcSelectionAvailable() ? "" : " warn");
+  refreshButtons();
+});
+els.ttsProvider.addEventListener("change", () => {
+  if (vc.config) els.vcConfig.className = "notice" + (vcSelectionAvailable() ? "" : " warn");
+  refreshButtons();
+});
+els.vcStart.addEventListener("click", vcStart);
+els.vcEndTurn.addEventListener("click", () => vcEndTurn(false));
+els.vcStop.addEventListener("click", () => vcStop(false));
+els.vcClear.addEventListener("click", vcClear);
+els.silenceMs.addEventListener("change", () => {
+  if (vc.started && vc.state === "listening" && !vc.speakingDetected) {
+    setStage("正在聆听…可以直接说话（说完停顿约 " + ((Number(els.silenceMs.value) || 800) / 1000) + " 秒自动结束）", "wait");
+  }
+});
+window.addEventListener("beforeunload", () => { vc.started = false; vc.cleanupAudio(); });
+
+refreshButtons();
+connectWs().catch((err) => {
+  els.vcConfig.textContent = "无法连接本地服务：" + (err && err.message ? err.message : err);
+  els.vcConfig.className = "notice err";
+});
+</script>
+</body>
+</html>
