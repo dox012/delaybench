@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DelayBench · 人类 TTS 延迟测试</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --ink: #18212f;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --accent: #2563eb;
+    --accent-soft: #e8f0fe;
+    --ok: #16a34a;
+    --ok-soft: #e7f6ec;
+    --err: #dc2626;
+    --err-soft: #fdecec;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 28px 20px 56px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  header img { width: 44px; height: 44px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .2px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  }
+  .notice {
+    font-size: 13px;
+    color: var(--muted);
+    background: #eef2f7;
+    border-radius: 10px;
+    padding: 10px 13px;
+    margin-bottom: 16px;
+    line-height: 1.7;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 150px; }
+  label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  select {
+    appearance: none;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 8px 30px 8px 11px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    width: 100%;
+    cursor: pointer;
+  }
+  select:disabled { opacity: .55; cursor: not-allowed; background-color: #f8fafc; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button {
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 10px;
+    padding: 10px 18px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background .12s, opacity .12s, border-color .12s;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+  .btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+  .btn-ghost:hover:not(:disabled) { border-color: #cbd5e1; background: #f8fafc; }
+  .live-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; gap: 12px; }
+  .live-head h2 { font-size: 14px; margin: 0; color: var(--muted); font-weight: 600; letter-spacing: .3px; }
+  .ht-text {
+    min-height: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 27px;
+    line-height: 1.55;
+    font-weight: 550;
+    padding: 20px 22px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #fbfcfe;
+    word-break: break-word;
+    transition: border-color .2s, background .2s;
+  }
+  .ht-text.placeholder { color: #9aa7b8; font-size: 16px; font-weight: 400; }
+  .ht-text.active { border-color: #bfd4fb; background: #f8fbff; }
+  .ht-stage {
+    margin-top: 14px; min-height: 64px; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line);
+    background: #fbfcfe; font-size: 16px; font-weight: 650;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .ht-stage.wait { color: var(--muted); }
+  .ht-stage.go { background: var(--accent); border-color: var(--accent); color: #fff; font-size: 24px; }
+  .ht-stage.reading { background: var(--accent-soft); border-color: #bfd4fb; color: #1d4ed8; }
+  .ht-stage.done { background: var(--ok-soft); border-color: #b7e3c4; color: var(--ok); }
+  .ht-stage.early { background: var(--err-soft); border-color: #f3c1c1; color: var(--err); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+  .stat { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  .stat .k { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .3px; }
+  .stat .v { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .stat .v small { font-size: 11px; font-weight: 500; color: var(--muted); }
+  .compare { margin-top: 12px; font-size: 13px; color: var(--muted); line-height: 1.75; }
+  .compare:empty { display: none; }
+  .table-wrap { margin-top: 14px; overflow-x: auto; }
+  .ht-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .ht-table th {
+    text-align: left; font-size: 11px; color: var(--muted); font-weight: 600;
+    letter-spacing: .3px; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  .ht-table td { padding: 8px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
+  .ht-table td.num { text-align: right; white-space: nowrap; }
+  .ht-table td.txt { min-width: 200px; word-break: break-word; }
+  .ht-table tbody:empty { display: none; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.7; margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .note b { color: #475569; font-weight: 600; }
+  .note code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
+  @media (max-width: 640px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .ht-text { font-size: 22px; min-height: 120px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/favicon.ico" alt="">
+    <div>
+      <h1>DelayBench · 人类 TTS 延迟测试</h1>
+      <div class="sub">把自己当作一个「TTS 引擎」：文字出现 → 开口第一声 → 读完</div>
+    </div>
+  </header>
+
+  <div class="notice">
+    测试文本与 DelayBench 的 TTS 基准相同（来自 <code>probes/tts.toml</code>）。点击「开始测试」后，每一句会先显示「准备…」，随后屏幕上突然出现一句文字，请<b>立刻用平时自然的语速和音量朗读</b>。读完自然停下、安静约 0.9 秒，会自动记录并进入下一句。测的是：<b>首音延迟（Human TTFA）</b> = 文字出现 → 麦克风检测到开口；<b>读完耗时</b> = 文字出现 → 读完最后一声；以及语速和 RTF（读完耗时 / 实际朗读时长）。
+  </div>
+
+  <section class="card">
+    <div class="live-head">
+      <h2>测试设置</h2>
+      <span id="htHint" class="sub"></span>
+    </div>
+    <div class="controls">
+      <div class="field" style="min-width:170px">
+        <label for="device">麦克风</label>
+        <select id="device"><option value="">默认麦克风</option></select>
+      </div>
+      <div class="field" style="min-width:150px">
+        <label for="rounds">测试轮数</label>
+        <select id="rounds">
+          <option value="1" selected>1 轮（8 句）</option>
+          <option value="2">2 轮（16 句）</option>
+          <option value="3">3 轮（24 句）</option>
+        </select>
+      </div>
+      <div class="buttons">
+        <button id="htStart" class="btn-primary" type="button" disabled>开始测试</button>
+        <button id="htStop" class="btn-ghost" type="button" disabled>停止</button>
+      </div>
+    </div>
+    <div id="htStage" class="ht-stage wait">点击「开始测试」，文字出现后立刻朗读</div>
+  </section>
+
+  <section class="card">
+    <div class="live-head">
+      <h2>朗读文本</h2>
+      <span id="htProgress" class="sub"></span>
+    </div>
+    <div id="htText" class="ht-text placeholder">点击「开始测试」，屏幕出现句子后立刻开口朗读</div>
+    <div class="stats">
+      <div class="stat"><div class="k">首音延迟 P50</div><div class="v" id="htTtfaP50">—</div></div>
+      <div class="stat"><div class="k">首音延迟 P95</div><div class="v" id="htTtfaP95">—</div></div>
+      <div class="stat"><div class="k">读完耗时 P50</div><div class="v" id="htTotalP50">—</div></div>
+      <div class="stat"><div class="k">语速 P50</div><div class="v" id="htRateP50">—</div></div>
+    </div>
+    <div id="htCompare" class="compare"></div>
+    <div class="table-wrap">
+      <table class="ht-table">
+        <thead>
+          <tr>
+            <th>#</th><th>句子</th><th style="text-align:right">字数</th>
+            <th style="text-align:right">首音延迟</th><th style="text-align:right">读完耗时</th>
+            <th style="text-align:right">语速</th><th style="text-align:right">RTF</th>
+          </tr>
+        </thead>
+        <tbody id="htRows"></tbody>
+      </table>
+    </div>
+    <p class="note"><b>说明：</b>「首音延迟」对应 TTS 的 TTFA（收到文本 → 第一帧可听音频），人类版本是「看到文字 → 发出第一声」，包含阅读理解和发声启动，天然比机器慢；「RTF」在这里是读完耗时 / 实际朗读时长（含首音延迟，所以 ≥ 1），和 TTS 的 total_ms / audio_ms 含义一致。麦克风录入与音频处理会带来约 10–30 ms 误差，结果适合和机器 TTS 做量级对比。机器参照：本仓库 DeepSeek TTS 5 次重复实测可听 TTFA P50 ≈ 1373 ms、P95 ≈ 1905 ms，总时长 P50 ≈ 1606 ms，RTF P50 ≈ 0.44；本地 TTS 模型可运行 <code>tools/tts_demo_server.py</code> 对比。中间读错或被打断时可以点「停止」，已完成的结果会保留。</p>
+  </section>
+</div>
+
+<script>
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  device: $("device"), rounds: $("rounds"), htStart: $("htStart"), htStop: $("htStop"),
+  htHint: $("htHint"), htStage: $("htStage"), htProgress: $("htProgress"), htText: $("htText"),
+  htTtfaP50: $("htTtfaP50"), htTtfaP95: $("htTtfaP95"), htTotalP50: $("htTotalP50"), htRateP50: $("htRateP50"),
+  htCompare: $("htCompare"), htRows: $("htRows"),
+};
+
+let htTexts = [];
+
+const ht = {
+  running: false,
+  phase: "idle",     // idle | calibrate | prepare | waiting | reading | between | done
+  queue: [],
+  total: 0,
+  index: 0,
+  results: [],
+  pending: [],       // [{ id, done, resolve }]
+  ctx: null,
+  stream: null,
+  source: null,
+  node: null,
+  sink: null,
+  threshold: 0.03,
+  startCtx: 0,
+  startPerf: 0,
+  onsetCtx: null,
+  current: null,
+};
+
+const READ_WORKLET_CODE = `
+class ReadProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.threshold = 0.03;
+    this.calibrating = false;
+    this.armed = false;
+    this.firedEnd = false;
+    this.speaking = false;
+    this.above = 0;
+    this.levelCounter = 0;
+    this.lastVoiceT = 0;
+    this.endSilence = 0.9;
+    this.port.onmessage = (e) => {
+      const d = e.data || {};
+      if (d.cmd === "calibrate") { this.calibrating = !!d.on; this.levelCounter = 0; }
+      else if (d.cmd === "threshold") { this.threshold = Number(d.value) || this.threshold; }
+      else if (d.cmd === "arm") {
+        this.armed = true; this.firedEnd = false; this.speaking = false;
+        this.above = 0; this.lastVoiceT = 0;
+      }
+      else if (d.cmd === "disarm") { this.armed = false; this.speaking = false; this.above = 0; }
+    };
+  }
+  process(inputs) {
+    const input = inputs[0] && inputs[0][0];
+    if (!input) return true;
+    let sum = 0;
+    for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+    const rms = Math.sqrt(sum / input.length);
+    if (this.calibrating) {
+      this.levelCounter++;
+      if (this.levelCounter % 4 === 0) this.port.postMessage({ type: "level", rms });
+      return true;
+    }
+    if (!this.armed || this.firedEnd) return true;
+    if (!this.speaking) {
+      if (rms > this.threshold) {
+        this.above++;
+        if (this.above >= 2) {
+          this.speaking = true;
+          this.lastVoiceT = currentTime;
+          this.port.postMessage({ type: "onset", t: currentTime });
+        }
+      } else {
+        this.above = 0;
+      }
+    } else if (rms > this.threshold) {
+      this.lastVoiceT = currentTime;
+    } else if (currentTime - this.lastVoiceT >= this.endSilence) {
+      this.firedEnd = true;
+      this.speaking = false;
+      this.port.postMessage({ type: "end", t: this.lastVoiceT });
+    }
+    return true;
+  }
+}
+registerProcessor("read-processor", ReadProcessor);
+`;
+
+function refreshButtons() {
+  const busy = ht.running;
+  els.htStart.disabled = busy || !htTexts.length;
+  els.htStop.disabled = !busy;
+  els.device.disabled = busy;
+  els.rounds.disabled = busy;
+}
+
+function htSetStage(text, cls) {
+  els.htStage.textContent = text;
+  els.htStage.className = "ht-stage" + (cls ? " " + cls : "");
+}
+
+function htSetText(text, placeholder) {
+  els.htText.textContent = text;
+  els.htText.classList.toggle("placeholder", !!placeholder);
+  els.htText.classList.toggle("active", !placeholder);
+}
+
+function htDelay(ms) {
+  return new Promise((resolve) => {
+    const entry = { id: 0, done: false, resolve };
+    entry.id = setTimeout(() => {
+      if (entry.done) return;
+      entry.done = true;
+      ht.pending = ht.pending.filter((x) => x !== entry);
+      resolve(true);
+    }, ms);
+    ht.pending.push(entry);
+  });
+}
+
+function htCancelPending() {
+  const list = ht.pending;
+  ht.pending = [];
+  for (const entry of list) {
+    if (!entry.done) {
+      entry.done = true;
+      clearTimeout(entry.id);
+      entry.resolve(false);
+    }
+  }
+}
+
+function htCleanupAudio() {
+  htCancelPending();
+  if (ht.node) {
+    try { ht.node.port.onmessage = null; ht.node.disconnect(); } catch (_) {}
+    ht.node = null;
+  }
+  if (ht.sink) {
+    try { ht.sink.disconnect(); } catch (_) {}
+    ht.sink = null;
+  }
+  if (ht.source) {
+    try { ht.source.disconnect(); } catch (_) {}
+    ht.source = null;
+  }
+  if (ht.stream) {
+    ht.stream.getTracks().forEach((t) => t.stop());
+    ht.stream = null;
+  }
+  if (ht.ctx) {
+    const ctx = ht.ctx;
+    ht.ctx = null;
+    ctx.close().catch(() => {});
+  }
+}
+
+function htUpdateHint() {
+  if (!ht.running) { els.htHint.textContent = ""; els.htProgress.textContent = ""; return; }
+  const cur = Math.min(ht.index + 1, ht.total);
+  let text = "第 " + cur + " / " + ht.total + " 句";
+  if (ht.current) text += " · " + ht.current.chars + " 字";
+  els.htHint.textContent = text;
+  els.htProgress.textContent = "已完成 " + ht.results.length + " / " + ht.total + " 句";
+}
+
+function htStats() {
+  const r = ht.results;
+  if (!r.length) return null;
+  const sorted = (fn) => r.map(fn).sort((a, b) => a - b);
+  const med = (s) => s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+  const pct = (s, p) => s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))];
+  const ttfa = sorted((x) => x.ttfa_ms);
+  const total = sorted((x) => x.total_ms);
+  const rate = sorted((x) => x.rate);
+  const rtf = sorted((x) => x.rtf);
+  return {
+    n: r.length,
+    ttfa_p50: med(ttfa), ttfa_p95: pct(ttfa, 0.95),
+    total_p50: med(total), total_p95: pct(total, 0.95),
+    rate_p50: med(rate), rtf_p50: med(rtf),
+  };
+}
+
+function htRenderSummary() {
+  const st = htStats();
+  if (!st) {
+    els.htTtfaP50.textContent = "—";
+    els.htTtfaP95.textContent = "—";
+    els.htTotalP50.textContent = "—";
+    els.htRateP50.textContent = "—";
+    els.htCompare.textContent = "";
+    return;
+  }
+  els.htTtfaP50.textContent = Math.round(st.ttfa_p50) + " ms";
+  els.htTtfaP95.textContent = Math.round(st.ttfa_p95) + " ms";
+  els.htTotalP50.innerHTML = (st.total_p50 / 1000).toFixed(2) + " <small>s</small>";
+  els.htRateP50.innerHTML = st.rate_p50.toFixed(1) + " <small>字/秒</small>";
+  const lines = [
+    "你的朗读（有效 " + st.n + " 句）：首音 TTFA 中位数 " + Math.round(st.ttfa_p50) + " ms（P95 " +
+      Math.round(st.ttfa_p95) + " ms）· 读完耗时中位数 " + Math.round(st.total_p50) + " ms（P95 " +
+      Math.round(st.total_p95) + " ms）· 语速中位数 " + st.rate_p50.toFixed(1) + " 字/秒 · RTF 中位数 " +
+      st.rtf_p50.toFixed(2),
+    "机器 TTS 参照（本仓库 DeepSeek TTS，5 次重复实测）：可听首音 TTFA P50 ≈ 1373 ms、P95 ≈ 1905 ms；总时长 P50 ≈ 1606 ms；RTF P50 ≈ 0.44",
+    "人类首音 = 看到文字 → 第一声（含理解与发声启动）；TTS 的 TTFA = 发送文本 → 第一帧可听音频。本地 TTS 模型可在 tools/tts_demo_server.py（http://127.0.0.1:8766/）体验对比",
+  ];
+  els.htCompare.innerHTML = "";
+  for (const line of lines) {
+    const div = document.createElement("div");
+    div.textContent = "· " + line;
+    els.htCompare.appendChild(div);
+  }
+}
+
+function htAddRow(n, r) {
+  const tr = document.createElement("tr");
+  const cells = [
+    [String(n), "num"],
+    [r.text, "txt"],
+    [String(r.chars), "num"],
+    [Math.round(r.ttfa_ms) + " ms", "num"],
+    [Math.round(r.total_ms) + " ms", "num"],
+    [r.rate.toFixed(1) + " 字/秒", "num"],
+    [r.rtf.toFixed(2), "num"],
+  ];
+  for (const [value, cls] of cells) {
+    const td = document.createElement("td");
+    td.className = cls;
+    td.textContent = value;
+    tr.appendChild(td);
+  }
+  els.htRows.appendChild(tr);
+}
+
+async function htInitAudio() {
+  ht.ctx = new AudioContext();
+  if (ht.ctx.state === "suspended") await ht.ctx.resume();
+  const audio = {
+    channelCount: 1,
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: false,
+  };
+  if (els.device.value) audio.deviceId = { exact: els.device.value };
+  ht.stream = await navigator.mediaDevices.getUserMedia({ audio });
+  const blob = new Blob([READ_WORKLET_CODE], { type: "application/javascript" });
+  const url = URL.createObjectURL(blob);
+  try { await ht.ctx.audioWorklet.addModule(url); }
+  finally { URL.revokeObjectURL(url); }
+  ht.source = ht.ctx.createMediaStreamSource(ht.stream);
+  ht.node = new AudioWorkletNode(ht.ctx, "read-processor");
+  ht.sink = ht.ctx.createGain();
+  ht.sink.gain.value = 0;
+  ht.source.connect(ht.node);
+  ht.node.connect(ht.sink);
+  ht.sink.connect(ht.ctx.destination);
+  const levels = [];
+  ht.node.port.onmessage = (e) => {
+    const d = e.data || {};
+    if (d.type === "level") levels.push(Number(d.rms) || 0);
+    else if (d.type === "onset") htOnOnset(Number(d.t) || 0);
+    else if (d.type === "end") htOnEnd(Number(d.t) || 0);
+  };
+  ht.phase = "calibrate";
+  ht.node.port.postMessage({ cmd: "calibrate", on: true });
+  htSetStage("正在校准环境噪声，请保持安静…", "wait");
+  await htDelay(600);
+  if (!ht.running) return false;
+  ht.node.port.postMessage({ cmd: "calibrate", on: false });
+  const avg = levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : 0.004;
+  ht.threshold = Math.max(0.025, avg * 5 + 0.008);
+  ht.node.port.postMessage({ cmd: "threshold", value: ht.threshold });
+  return true;
+}
+
+async function htNextTrial() {
+  if (!ht.running) return;
+  if (ht.index >= ht.total) { htFinish(); return; }
+  const ctx = ht.ctx;
+  if (!ctx) return;
+  const item = ht.queue[ht.index];
+  ht.current = item;
+  ht.phase = "prepare";
+  ht.onsetCtx = null;
+  htUpdateHint();
+  if (ht.node) ht.node.port.postMessage({ cmd: "disarm" });
+  htSetText("准备…", true);
+  htSetStage("第 " + (ht.index + 1) + " / " + ht.total + " 句：准备…文字出现后立刻开口朗读", "wait");
+  const okPrep = await htDelay(700 + Math.random() * 700);
+  if (!okPrep || !ht.running || ht.phase !== "prepare") return;
+  ht.phase = "waiting";
+  const tStart = performance.now();
+  ht.startPerf = tStart;
+  ht.startCtx = ctx.currentTime;
+  htSetText(item.text, false);
+  htSetStage("请立刻朗读！", "go");
+  if (ht.node) ht.node.port.postMessage({ cmd: "arm" });
+  htDelay(7000).then((ok) => {
+    if (ok && ht.running && ht.phase === "waiting" && ht.current === item) {
+      htRetry("没有检测到开口朗读，这次重来…");
+    }
+  });
+}
+
+function htRetry(message) {
+  if (!ht.running) return;
+  ht.phase = "between";
+  if (ht.node) ht.node.port.postMessage({ cmd: "disarm" });
+  htCancelPending();
+  htSetText("准备…", true);
+  htSetStage(message, "early");
+  htDelay(1100).then((ok) => { if (ok && ht.running) htNextTrial(); });
+}
+
+function htOnOnset(t) {
+  if (!ht.running) return;
+  if (ht.phase !== "waiting") return;
+  if (t < ht.startCtx - 0.05) return;
+  ht.phase = "reading";
+  ht.onsetCtx = t;
+  const ttfa = (t - ht.startCtx) * 1000;
+  htSetStage("检测到开口（" + Math.round(ttfa) + " ms），请继续读完…", "reading");
+  const item = ht.current;
+  htDelay(25000).then((ok) => {
+    if (ok && ht.running && ht.phase === "reading" && ht.current === item) {
+      htRetry("朗读时间过长，这次重来…");
+    }
+  });
+}
+
+function htOnEnd(t) {
+  if (!ht.running) return;
+  if (ht.phase !== "reading") return;
+  ht.phase = "between";
+  if (ht.node) ht.node.port.postMessage({ cmd: "disarm" });
+  htCancelPending();
+  const item = ht.current;
+  if (!item || ht.onsetCtx === null) return;
+  const ttfaMs = Math.max(0, (ht.onsetCtx - ht.startCtx) * 1000);
+  const totalMs = Math.max(0, (t - ht.startCtx) * 1000);
+  const speechMs = Math.max(1, (t - ht.onsetCtx) * 1000);
+  if (speechMs < 150) {
+    htSetText("准备…", true);
+    htSetStage("声音太短，可能是杂音，这次重来…", "early");
+    htDelay(1100).then((ok) => { if (ok && ht.running) htNextTrial(); });
+    return;
+  }
+  const rate = item.chars / (speechMs / 1000);
+  const rtf = totalMs / speechMs;
+  const result = {
+    id: item.id, text: item.text, chars: item.chars,
+    ttfa_ms: ttfaMs, total_ms: totalMs, speech_ms: speechMs, rate, rtf,
+  };
+  ht.results.push(result);
+  ht.index += 1;
+  htAddRow(ht.results.length, result);
+  htRenderSummary();
+  ht.current = null;
+  htUpdateHint();
+  htSetStage(
+    "第 " + ht.results.length + " 句完成：首音 " + Math.round(ttfaMs) + " ms · 读完 " +
+    (totalMs / 1000).toFixed(2) + " s · 语速 " + rate.toFixed(1) + " 字/秒 · RTF " + rtf.toFixed(2),
+    "done"
+  );
+  htDelay(1300).then((ok) => { if (ok && ht.running) htNextTrial(); });
+}
+
+async function htStartTest() {
+  if (ht.running || !htTexts.length) return;
+  const rounds = Number(els.rounds.value) || 1;
+  ht.queue = [];
+  for (let r = 0; r < rounds; r++) {
+    for (const t of htTexts) {
+      ht.queue.push({ id: t.id, text: t.text, category: t.category, chars: Array.from(t.text).length });
+    }
+  }
+  ht.total = ht.queue.length;
+  ht.index = 0;
+  ht.results = [];
+  ht.current = null;
+  ht.pending = [];
+  ht.running = true;
+  ht.phase = "init";
+  els.htRows.innerHTML = "";
+  htRenderSummary();
+  refreshButtons();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  htSetStage("正在打开麦克风…", "wait");
+  htSetText("准备…", true);
+  htUpdateHint();
+  try {
+    const ok = await htInitAudio();
+    if (!ok || !ht.running) return;
+  } catch (err) {
+    ht.running = false;
+    ht.phase = "done";
+    htCleanupAudio();
+    refreshButtons();
+    htSetText("点击「开始测试」，屏幕出现句子后立刻开口朗读", true);
+    htSetStage("无法开始：" + (err && err.message ? err.message : err), "early");
+    return;
+  }
+  htNextTrial();
+}
+
+function htFinish() {
+  if (!ht.running) return;
+  ht.running = false;
+  ht.phase = "done";
+  htCleanupAudio();
+  htRenderSummary();
+  htSetStage(
+    ht.results.length
+      ? "测试完成！共 " + ht.results.length + " 句有效，首音中位数 " + Math.round(htStats().ttfa_p50) + " ms"
+      : "测试完成，但没有有效数据",
+    ht.results.length ? "done" : "early"
+  );
+  htSetText("测试完成，可以再次点击「开始测试」重测", true);
+  htUpdateHint();
+  refreshButtons();
+}
+
+function htStopTest() {
+  if (!ht.running) return;
+  ht.running = false;
+  ht.phase = "done";
+  htCleanupAudio();
+  htRenderSummary();
+  htSetText("已停止，可以再次点击「开始测试」", true);
+  htSetStage(
+    ht.results.length ? "已停止，保留已完成的 " + ht.results.length + " 句结果" : "已停止",
+    "wait"
+  );
+  htUpdateHint();
+  refreshButtons();
+}
+
+async function refreshDevices() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  let inputs = [];
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    inputs = devices.filter((d) => d.kind === "audioinput");
+  } catch (_) { return; }
+  if (!inputs.length) return;
+  const current = els.device.value;
+  els.device.innerHTML = "";
+  const def = document.createElement("option");
+  def.value = "";
+  def.textContent = "默认麦克风";
+  els.device.appendChild(def);
+  inputs.forEach((d, i) => {
+    const opt = document.createElement("option");
+    opt.value = d.deviceId;
+    opt.textContent = d.label || ("麦克风 " + (i + 1));
+    els.device.appendChild(opt);
+  });
+  if ([...els.device.options].some((o) => o.value === current)) els.device.value = current;
+}
+
+async function loadTexts() {
+  try {
+    const resp = await fetch("/api/texts", { cache: "no-store" });
+    const data = await resp.json();
+    htTexts = Array.isArray(data.texts) ? data.texts.filter((t) => t && t.text) : [];
+  } catch (_) {
+    htTexts = [];
+  }
+  if (!htTexts.length) {
+    htSetStage("无法加载朗读文本（probes/tts.toml），请确认服务从项目目录启动", "early");
+  }
+  refreshButtons();
+}
+
+els.htStart.addEventListener("click", htStartTest);
+els.htStop.addEventListener("click", htStopTest);
+if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+  refreshDevices();
+  navigator.mediaDevices.addEventListener("devicechange", () => {
+    if (!ht.running) refreshDevices();
+  });
+}
+window.addEventListener("beforeunload", () => {
+  ht.running = false;
+  htCleanupAudio();
+});
+refreshButtons();
+loadTexts();
+</script>
+</body>
+</html>

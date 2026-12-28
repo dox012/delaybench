@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DelayBench · 人类 ASR 延迟测试</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --ink: #18212f;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --accent: #2563eb;
+    --accent-soft: #e8f0fe;
+    --ok: #16a34a;
+    --ok-soft: #e7f6ec;
+    --warn: #d97706;
+    --warn-soft: #fdf3e2;
+    --err: #dc2626;
+    --err-soft: #fdecec;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 28px 20px 56px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  header img { width: 44px; height: 44px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .2px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  }
+  .notice {
+    font-size: 13px;
+    color: var(--muted);
+    background: #eef2f7;
+    border-radius: 10px;
+    padding: 10px 13px;
+    margin-bottom: 16px;
+    line-height: 1.7;
+  }
+  .notice b { color: #475569; }
+  .notice .warn { color: #92400e; background: var(--warn-soft); padding: 1px 6px; border-radius: 5px; font-weight: 600; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 200px; }
+  label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  select {
+    appearance: none;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 8px 30px 8px 11px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    width: 100%;
+    cursor: pointer;
+  }
+  select:disabled { opacity: .55; cursor: not-allowed; background-color: #f8fafc; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button {
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 10px;
+    padding: 10px 18px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background .12s, opacity .12s, border-color .12s;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+  .btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+  .btn-ghost:hover:not(:disabled) { border-color: #cbd5e1; background: #f8fafc; }
+  .live-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; gap: 12px; }
+  .live-head h2 { font-size: 14px; margin: 0; color: var(--muted); font-weight: 600; letter-spacing: .3px; }
+  .ha-stage {
+    min-height: 70px; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line);
+    background: #fbfcfe; font-size: 17px; font-weight: 650;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .ha-stage.wait { color: var(--muted); }
+  .ha-stage.playing { background: var(--accent-soft); border-color: #bfd4fb; color: #1d4ed8; }
+  .ha-stage.after { background: var(--warn-soft); border-color: #f3d4a4; color: #92400e; }
+  .ha-stage.done { background: var(--ok-soft); border-color: #b7e3c4; color: var(--ok); }
+  .ha-stage.early { background: var(--err-soft); border-color: #f3c1c1; color: var(--err); }
+  .audio-bar {
+    height: 8px; border-radius: 999px; background: #e8edf4; overflow: hidden; margin: 14px 0 6px;
+  }
+  .audio-bar > div { height: 100%; width: 0%; background: var(--accent); border-radius: 999px; transition: width .05s linear; }
+  .audio-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .stat { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  .stat .k { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .3px; }
+  .stat .v { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .compare { margin-top: 12px; font-size: 13px; color: var(--muted); line-height: 1.75; }
+  .compare:empty { display: none; }
+  .table-wrap { margin-top: 14px; overflow-x: auto; }
+  .ha-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .ha-table th {
+    text-align: left; font-size: 11px; color: var(--muted); font-weight: 600;
+    letter-spacing: .3px; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  .ha-table td { padding: 8px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
+  .ha-table td.num { text-align: right; white-space: nowrap; }
+  .ha-table td.txt { min-width: 220px; word-break: break-word; }
+  .ha-table .ref { font-size: 14px; }
+  .ha-table .heard { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .ha-table .heard b { font-weight: 600; color: #475569; }
+  .ha-table tbody:empty { display: none; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.7; margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .note b { color: #475569; font-weight: 600; }
+  .note code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
+  @media (max-width: 640px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .ha-stage { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/favicon.ico" alt="">
+    <div>
+      <h1>DelayBench · 人类 ASR 延迟测试（听后复述）</h1>
+      <div class="sub">把你自己当作一个「语音识别 / 复述引擎」：听到语音 → 立刻开口复述</div>
+    </div>
+  </header>
+
+  <div class="notice">
+    测试音频直接来自 DelayBench 的 ASR 探测集（<code>probes/asr.toml</code>，10 句中文 + 2 句英文，0.6–8.6 秒，和机器 ASR 基准是同一批 WAV）。点击「开始测试」后，每句先显示「准备…」，随后音频播放<b>一次</b>；请<b>听到就立刻开口复述</b>你听到的内容——可以边听边说（影子跟读），也可以等听完再说。复述完自然停顿约 1 秒自动判定结束并进入下一句。<br>
+    <span class="warn">建议戴耳机</span>：音频外放时，如果回声消除不彻底，扬声器的声音可能被麦克风拾取，导致首声偏早或复述被误判为正确。全程不需要打字——延迟只看你的声音，复述内容由本机模型自动转写打分。
+  </div>
+
+  <section class="card">
+    <div class="controls">
+      <div class="field">
+        <label for="scope">句子范围</label>
+        <select id="scope">
+          <option value="all" selected>全部 12 句（10 中 + 2 英）</option>
+          <option value="zh">仅中文 10 句</option>
+          <option value="en">仅英文 2 句</option>
+          <option value="quick">快速 4 句（中文）</option>
+        </select>
+      </div>
+      <div class="buttons">
+        <button id="haStart" class="btn-primary" type="button" disabled>开始测试</button>
+        <button id="haStop" class="btn-ghost" type="button" disabled>停止</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="live-head">
+      <h2>复述区</h2>
+      <span id="haHint" class="sub"></span>
+    </div>
+    <div class="audio-bar"><div id="haBar"></div></div>
+    <div class="audio-meta"><span id="haAudioTime">音频未播放</span><span id="haStateLabel">空闲</span></div>
+    <div id="haStage" class="ha-stage wait">点击「开始测试」，听到音频后立刻开口复述（建议戴耳机）</div>
+    <div class="stats" style="margin-top:14px">
+      <div class="stat"><div class="k">首声延迟 P50</div><div class="v" id="haFirstP50">—</div></div>
+      <div class="stat"><div class="k">首声延迟 P95</div><div class="v" id="haFirstP95">—</div></div>
+      <div class="stat"><div class="k">尾延迟 P50（音频结束→复述结束）</div><div class="v" id="haEosP50">—</div></div>
+      <div class="stat"><div class="k">完全正确率</div><div class="v" id="haExact">—</div></div>
+    </div>
+    <div id="haCompare" class="compare"></div>
+    <div class="table-wrap">
+      <table class="ha-table">
+        <thead>
+          <tr>
+            <th>#</th><th>参考文本 / 本地模型听到的复述</th>
+            <th style="text-align:right">音频时长</th><th style="text-align:right">首声延迟</th>
+            <th style="text-align:right">尾延迟</th><th style="text-align:right">错误率</th>
+          </tr>
+        </thead>
+        <tbody id="haRows"></tbody>
+      </table>
+    </div>
+    <p class="note"><b>指标定义：</b>「首声延迟」= 可听音频开始 → 麦克风检测到你的第一声（包含听觉理解 + 发声启动），对应流式 ASR 的首字延迟；「尾延迟（EOS→复述结束）」= 音频结束 → 你的最后一声（之后静音 0.9 秒判定说完，最后一声时刻即结束点）；如果你在音频结束前就复述完，尾延迟记为 0 并标注「语音中完成」。音频提示时刻已用 <code>outputLatency</code> 修正；麦克风采集本身有约 10–30 ms 延迟，且复述必须经过发声器官，这是人类「用语音产出」的固有成本。<br>
+    <b>打分方式：</b>复述时同步录下 16 kHz 单声道音频，由本机 <code>zipformer-multilingual-2025-02-10</code> 流式模型转写，再按 DelayBench 规则与标准答案比对（去标点空格、忽略大小写，中文按字 CER、英文按词 WER）；打分模型自身有约 0–1% 的误差，结果仅作参考。开始前会先用约 0.6 秒校准环境噪声；没有开口或声音太短（&lt;150 ms）会自动重试本句、不计入。<br>
+    <b>机器参照：</b>本机流式模型 EOS→完整转写 P50 为 89–458 ms（14M 89、NeMo en-80ms 97、bilingual zh-en 136、small-CTC zh 217、multilingual 325、paraformer-bilingual 336、multi-zh-hans 373、zipformer-zh-2025 458）；本地流式首字延迟 P50 约 430–760 ms。DeepSeek ASR（云端一次性，本仓 5 次重复实测）：识别延迟 P50 ≈ 1109 ms、P95 ≈ 1602 ms，平均错误率 0.6%、完全一致率 91.7%。人类复述含听觉理解与发声启动，和机器直接产出文本的过程不同，仅作量级对比。</p>
+  </section>
+</div>
+
+<script>
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  scope: $("scope"), haStart: $("haStart"), haStop: $("haStop"),
+  haHint: $("haHint"), haStage: $("haStage"),
+  haBar: $("haBar"), haAudioTime: $("haAudioTime"), haStateLabel: $("haStateLabel"),
+  haFirstP50: $("haFirstP50"), haFirstP95: $("haFirstP95"), haEosP50: $("haEosP50"), haExact: $("haExact"),
+  haCompare: $("haCompare"), haRows: $("haRows"),
+};
+
+let haProbes = [];
+
+const MACHINE_REFS = [
+  "机器参照（本机实测流式模型 EOS→完整转写 P50，越低越快）：zipformer-zh-14M 89 ms · nemo-fastconformer-ctc-en-80ms 97 ms · zipformer-bilingual-zh-en 136 ms · zipformer-small-ctc-zh 217 ms · zipformer-multilingual-2025 325 ms · paraformer-bilingual-zh-en 336 ms · zipformer-multi-zh-hans 373 ms · zipformer-zh-2025-06-30 458 ms",
+  "DeepSeek ASR（云端一次性，本仓 5 次重复实测）：识别延迟 P50 ≈ 1109 ms、P95 ≈ 1602 ms；平均错误率 0.6%、完全一致率 91.7%。本地流式模型首字延迟 P50 约 430–760 ms",
+  "人类复述含听觉理解 + 发声启动，和机器直接产出文本的物理过程不同；各项为独立测量，仅作量级对比",
+];
+
+const ha = {
+  running: false,
+  phase: "idle",     // idle | calibrate | prepare | playing | after | scoring | between | done
+  queue: [],
+  total: 0,
+  index: 0,
+  results: [],
+  pending: [],       // [{ id, done, resolve }]
+  timers: [],        // per-trial setTimeout ids
+  noOnsetTimer: 0,
+  rafId: 0,
+  token: 0,
+  ctx: null,
+  stream: null,
+  source: null,
+  node: null,
+  sink: null,
+  buffers: new Map(),
+  audioSrc: null,
+  current: null,
+  pcm: [],
+  recording: false,
+  onsetCtx: null,
+  endHandled: false,
+  audioStartCtx: 0,
+  audioEndCtx: 0,
+  audioDurS: 0,
+  audioStartPerf: 0,
+  audioEndPerf: 0,
+  threshold: 0.03,
+};
+
+const REPEAT_WORKLET_CODE = `
+class RepeatProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.threshold = 0.03;
+    this.calibrating = false;
+    this.armed = false;
+    this.firedEnd = false;
+    this.speaking = false;
+    this.above = 0;
+    this.levelCounter = 0;
+    this.lastVoiceT = 0;
+    this.endSilence = 0.9;
+    this.recording = false;
+    this.ratio = sampleRate / 16000;
+    this.frameSize = 1600;
+    this.buf = [];
+    this.need = Math.ceil(this.frameSize * this.ratio) + 1;
+    this.drop = Math.max(1, Math.floor(this.frameSize * this.ratio));
+    this.port.onmessage = (e) => {
+      const d = e.data || {};
+      if (d.cmd === "calibrate") { this.calibrating = !!d.on; this.levelCounter = 0; }
+      else if (d.cmd === "threshold") { this.threshold = Number(d.value) || this.threshold; }
+      else if (d.cmd === "arm") {
+        this.armed = true; this.firedEnd = false; this.speaking = false;
+        this.above = 0; this.lastVoiceT = 0;
+        this.recording = true; this.buf = [];
+      }
+      else if (d.cmd === "disarm") {
+        if (this.recording) this.flushTail();
+        this.armed = false; this.speaking = false; this.above = 0; this.recording = false;
+      }
+    };
+  }
+  flushTail() {
+    const outLen = Math.min(this.frameSize, Math.floor(this.buf.length / this.ratio));
+    if (outLen > 0) {
+      const out = new Int16Array(this.frameSize);
+      for (let j = 0; j < outLen; j++) {
+        const p = j * this.ratio;
+        const i0 = Math.floor(p);
+        const frac = p - i0;
+        const a = this.buf[i0] || 0;
+        const b = this.buf[i0 + 1] || 0;
+        const s = a * (1 - frac) + b * frac;
+        const c = s < -1 ? -1 : (s > 1 ? 1 : s);
+        out[j] = c < 0 ? Math.round(c * 32768) : Math.round(c * 32767);
+      }
+      this.port.postMessage({ type: "pcm", buf: out.buffer }, [out.buffer]);
+    }
+    this.buf = [];
+  }
+  process(inputs) {
+    const input = inputs[0] && inputs[0][0];
+    if (!input) return true;
+    if (this.calibrating) {
+      let sum = 0;
+      for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+      const rms = Math.sqrt(sum / input.length);
+      this.levelCounter++;
+      if (this.levelCounter % 4 === 0) this.port.postMessage({ type: "level", rms });
+      return true;
+    }
+    if (this.recording) {
+      for (let i = 0; i < input.length; i++) this.buf.push(input[i]);
+      while (this.buf.length >= this.need) {
+        const out = new Int16Array(this.frameSize);
+        for (let j = 0; j < this.frameSize; j++) {
+          const p = j * this.ratio;
+          const i0 = Math.floor(p);
+          const frac = p - i0;
+          const s = this.buf[i0] * (1 - frac) + this.buf[i0 + 1] * frac;
+          const c = s < -1 ? -1 : (s > 1 ? 1 : s);
+          out[j] = c < 0 ? Math.round(c * 32768) : Math.round(c * 32767);
+        }
+        this.buf.splice(0, this.drop);
+        this.port.postMessage({ type: "pcm", buf: out.buffer }, [out.buffer]);
+      }
+    }
+    if (this.armed && !this.firedEnd) {
+      let sum = 0;
+      for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+      const rms = Math.sqrt(sum / input.length);
+      if (!this.speaking) {
+        if (rms > this.threshold) {
+          this.above++;
+          if (this.above >= 2) {
+            this.speaking = true;
+            this.lastVoiceT = currentTime;
+            this.port.postMessage({ type: "onset", t: currentTime });
+          }
+        } else {
+          this.above = 0;
+        }
+      } else if (rms > this.threshold) {
+        this.lastVoiceT = currentTime;
+      } else if (currentTime - this.lastVoiceT >= this.endSilence) {
+        this.firedEnd = true;
+        this.speaking = false;
+        this.port.postMessage({ type: "end", t: this.lastVoiceT });
+      }
+    }
+    return true;
+  }
+}
+registerProcessor("repeat-processor", RepeatProcessor);
+`;
+
+/* ---------- helpers ---------- */
+
+function refreshButtons() {
+  els.haStart.disabled = ha.running || !haProbes.length;
+  els.haStop.disabled = !ha.running;
+  els.scope.disabled = ha.running;
+}
+
+function setStage(text, cls) {
+  els.haStage.textContent = text;
+  els.haStage.className = "ha-stage" + (cls ? " " + cls : "");
+}
+
+function setBar(progress) {
+  const p = Math.max(0, Math.min(1, progress));
+  els.haBar.style.width = (p * 100).toFixed(2) + "%";
+}
+
+function setStateLabel(text) { els.haStateLabel.textContent = text; }
+
+function haDelay(ms) {
+  return new Promise((resolve) => {
+    const entry = { id: 0, done: false, resolve };
+    entry.id = setTimeout(() => {
+      if (entry.done) return;
+      entry.done = true;
+      ha.pending = ha.pending.filter((x) => x !== entry);
+      resolve(true);
+    }, ms);
+    ha.pending.push(entry);
+  });
+}
+
+function haCancelPending() {
+  const list = ha.pending;
+  ha.pending = [];
+  for (const entry of list) {
+    if (!entry.done) {
+      entry.done = true;
+      clearTimeout(entry.id);
+      entry.resolve(false);
+    }
+  }
+}
+
+function clearTrialTimers() {
+  for (const id of ha.timers) clearTimeout(id);
+  ha.timers = [];
+  if (ha.noOnsetTimer) { clearTimeout(ha.noOnsetTimer); ha.noOnsetTimer = 0; }
+  cancelAnimationFrame(ha.rafId);
+}
+
+function stopAudio() {
+  if (ha.audioSrc) {
+    try { ha.audioSrc.onended = null; ha.audioSrc.stop(); ha.audioSrc.disconnect(); } catch (_) {}
+    ha.audioSrc = null;
+  }
+}
+
+function cleanupAudio() {
+  clearTrialTimers();
+  stopAudio();
+  ha.recording = false;
+  if (ha.node) {
+    try { ha.node.port.onmessage = null; ha.node.disconnect(); } catch (_) {}
+    ha.node = null;
+  }
+  if (ha.sink) { try { ha.sink.disconnect(); } catch (_) {} ha.sink = null; }
+  if (ha.source) { try { ha.source.disconnect(); } catch (_) {} ha.source = null; }
+  if (ha.stream) {
+    ha.stream.getTracks().forEach((t) => t.stop());
+    ha.stream = null;
+  }
+  if (ha.ctx) {
+    const ctx = ha.ctx;
+    ha.ctx = null;
+    ctx.close().catch(() => {});
+  }
+}
+
+/* ---------- summary / compare / table ---------- */
+
+function sortedNums(arr) { return arr.slice().sort((a, b) => a - b); }
+function medianOf(s) { return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; }
+function pctOf(s, p) { return s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))]; }
+
+function haStats() {
+  const r = ha.results;
+  if (!r.length) return null;
+  const firsts = sortedNums(r.map((x) => x.first_voice_ms));
+  const eos = sortedNums(r.map((x) => x.eos_ms));
+  const err = r.reduce((a, x) => a + x.score.error_rate, 0) / r.length;
+  const exact = r.filter((x) => x.score.exact).length / r.length;
+  return {
+    n: r.length,
+    first_p50: medianOf(firsts),
+    first_p95: pctOf(firsts, 0.95),
+    eos_p50: medianOf(eos),
+    eos_p95: pctOf(eos, 0.95),
+    err,
+    exact,
+  };
+}
+
+function haRenderSummary() {
+  const st = haStats();
+  if (!st) {
+    els.haFirstP50.textContent = "—";
+    els.haFirstP95.textContent = "—";
+    els.haEosP50.textContent = "—";
+    els.haExact.textContent = "—";
+    els.haCompare.textContent = "";
+    return;
+  }
+  els.haFirstP50.textContent = Math.round(st.first_p50) + " ms";
+  els.haFirstP95.textContent = Math.round(st.first_p95) + " ms";
+  els.haEosP50.textContent = Math.round(st.eos_p50) + " ms";
+  els.haExact.textContent = Math.round(st.exact * 100) + "%";
+  const lines = [
+    "你的复述（有效 " + st.n + " 句）：首声延迟中位数 " + Math.round(st.first_p50) + " ms（P95 " +
+      Math.round(st.first_p95) + " ms）· 尾延迟（音频结束→复述结束）中位数 " + Math.round(st.eos_p50) +
+      " ms（P95 " + Math.round(st.eos_p95) + " ms）· 完全正确率 " + Math.round(st.exact * 100) +
+      "% · 平均错误率 " + (st.err * 100).toFixed(1) + "%（本机模型自动打分，仅供参考）",
+  ].concat(MACHINE_REFS);
+  els.haCompare.innerHTML = "";
+  for (const line of lines) {
+    const div = document.createElement("div");
+    div.textContent = "· " + line;
+    els.haCompare.appendChild(div);
+  }
+}
+
+function haAddRow(n, r) {
+  const tr = document.createElement("tr");
+  const tdNum = (value) => {
+    const td = document.createElement("td");
+    td.className = "num";
+    td.textContent = value;
+    return td;
+  };
+  tr.appendChild(tdNum(String(n)));
+  const tdText = document.createElement("td");
+  tdText.className = "txt";
+  const ref = document.createElement("div");
+  ref.className = "ref";
+  ref.textContent = r.expected;
+  tdText.appendChild(ref);
+  const heard = document.createElement("div");
+  heard.className = "heard";
+  heard.textContent = "识别：";
+  const b = document.createElement("b");
+  b.textContent = r.text.trim() ? r.text : "（空）";
+  heard.appendChild(b);
+  tdText.appendChild(heard);
+  tr.appendChild(tdText);
+  tr.appendChild(tdNum((r.audio_ms / 1000).toFixed(2) + " s"));
+  tr.appendChild(tdNum(Math.round(r.first_voice_ms) + " ms"));
+  tr.appendChild(tdNum(r.completed_phase === "speech" ? "0 ms（语音中）" : Math.round(r.eos_ms) + " ms"));
+  tr.appendChild(tdNum((r.score.error_rate * 100).toFixed(1) + "% " + r.score.unit));
+  els.haRows.appendChild(tr);
+}
+
+function haUpdateHint() {
+  if (!ha.running) { els.haHint.textContent = ""; return; }
+  const cur = Math.min(ha.index + 1, ha.total);
+  let text = "第 " + cur + " / " + ha.total + " 句";
+  if (ha.current) {
+    text += " · " + (String(ha.current.language).startsWith("zh") ? "中文" : "英文");
+  }
+  if (ha.phase === "scoring") text = "第 " + ha.total + " / " + ha.total + " 句已完成，打分中…";
+  els.haHint.textContent = text;
+}
+
+function haStartProgress() {
+  cancelAnimationFrame(ha.rafId);
+  const total = ha.audioDurS * 1000;
+  const tick = () => {
+    if (!ha.running) return;
+    const elapsed = Math.max(0, performance.now() - ha.audioStartPerf);
+    const p = total > 0 ? elapsed / total : 1;
+    setBar(p);
+    const shown = Math.min(total, elapsed) / 1000;
+    els.haAudioTime.textContent = "音频 " + shown.toFixed(1) + " / " + (total / 1000).toFixed(2) + " s";
+    if (p < 1) ha.rafId = requestAnimationFrame(tick);
+  };
+  ha.rafId = requestAnimationFrame(tick);
+}
+
+/* ---------- recording & scoring ---------- */
+
+function pcmChunksToBase64(chunks) {
+  let total = 0;
+  for (const c of chunks) total += c.length;
+  const bytes = new Uint8Array(total * 2);
+  const view = new DataView(bytes.buffer);
+  let off = 0;
+  for (const c of chunks) {
+    for (let i = 0; i < c.length; i++) {
+      view.setInt16(off, c[i], true);
+      off += 2;
+    }
+  }
+  let binary = "";
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+  }
+  return btoa(binary);
+}
+
+async function haScoreAudio(chunks, item) {
+  const pcm_b64 = pcmChunksToBase64(chunks);
+  const resp = await fetch("/api/score", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pcm_b64, expected: item.expected, language: item.language }),
+  });
+  let data = null;
+  try { data = await resp.json(); } catch (_) { data = null; }
+  if (!data) throw new Error("服务返回异常（HTTP " + resp.status + "）");
+  return data;
+}
+
+/* ---------- worklet events ---------- */
+
+function haOnOnset(t) {
+  if (!ha.running) return;
+  if (ha.phase !== "playing" && ha.phase !== "after") return;
+  if (ha.onsetCtx !== null) return;
+  if (t < ha.audioStartCtx - 0.03) return;
+  ha.onsetCtx = t;
+  if (ha.noOnsetTimer) { clearTimeout(ha.noOnsetTimer); ha.noOnsetTimer = 0; }
+  const onsetMs = Math.max(0, (t - ha.audioStartCtx) * 1000);
+  setStage("检测到开口（" + Math.round(onsetMs) + " ms）…请继续复述，说完停顿约 1 秒", "playing");
+  setStateLabel("复述中");
+}
+
+async function haOnEnd(t) {
+  if (!ha.running || ha.endHandled) return;
+  if (ha.phase !== "playing" && ha.phase !== "after") return;
+  if (ha.onsetCtx === null) return;
+  ha.endHandled = true;
+  clearTrialTimers();
+  stopAudio();
+  const speechMs = Math.max(0, (t - ha.onsetCtx) * 1000);
+  if (speechMs < 150) {
+    haRetry("声音太短，可能是杂音，这次重来…");
+    return;
+  }
+  const onsetMs = Math.max(0, (ha.onsetCtx - ha.audioStartCtx) * 1000);
+  const inSpeech = t <= ha.audioEndCtx + 0.001;
+  const eosMs = inSpeech ? 0 : Math.max(0, (t - ha.audioEndCtx) * 1000);
+  const token = ha.token;
+  const item = ha.current;
+  ha.phase = "scoring";
+  haUpdateHint();
+  // disarm flushes the trailing PCM frame; give the worklet a moment to deliver it
+  if (ha.node) ha.node.port.postMessage({ cmd: "disarm" });
+  await haDelay(160);
+  ha.recording = false;
+  if (!ha.running || token !== ha.token || ha.current !== item) return;
+  const chunks = ha.pcm.slice();
+  ha.pcm = [];
+  setStateLabel("本地模型打分中");
+  setStage("复述结束（首声 " + Math.round(onsetMs) + " ms · 尾延迟 " + Math.round(eosMs) + " ms），正在用本地模型转写打分…", "playing");
+  let scored = null;
+  try {
+    scored = await haScoreAudio(chunks, item);
+  } catch (err) {
+    if (!ha.running || token !== ha.token) return;
+    haRetry("打分失败：" + (err && err.message ? err.message : err) + "，本次不计入，重来…");
+    return;
+  }
+  if (!ha.running || token !== ha.token || ha.current !== item) return;
+  if (!scored || !scored.ok) {
+    haRetry("打分失败：" + ((scored && scored.error) || "未知错误") + "，本次不计入，重来…");
+    return;
+  }
+  const result = {
+    probe_id: item.id,
+    language: item.language,
+    audio_ms: ha.audioDurS * 1000,
+    first_voice_ms: onsetMs,
+    eos_ms: eosMs,
+    voice_ms: speechMs,
+    completed_phase: inSpeech ? "speech" : "after_end",
+    expected: item.expected,
+    text: scored.text || "",
+    score: {
+      error_rate: Number(scored.error_rate) || 0,
+      cer: scored.cer,
+      wer: scored.wer,
+      unit: String(scored.unit || "cer").toUpperCase(),
+      exact: !!scored.exact,
+    },
+  };
+  ha.results.push(result);
+  ha.index += 1;
+  haAddRow(ha.results.length, result);
+  haRenderSummary();
+  ha.phase = "between";
+  setBar(1);
+  els.haAudioTime.textContent = "音频 " + ha.audioDurS.toFixed(2) + " s";
+  setStateLabel(result.score.exact ? "完全一致" : "有差异");
+  const status = result.score.exact
+    ? "完全一致"
+    : ("错误率 " + (result.score.error_rate * 100).toFixed(1) + "% " + result.score.unit);
+  setStage(
+    "第 " + ha.results.length + " 句完成：首声 " + Math.round(onsetMs) + " ms · 尾延迟 " + Math.round(eosMs) +
+    " ms" + (inSpeech ? "（语音中完成）" : "") + " · " + status,
+    result.score.exact ? "done" : "early"
+  );
+  haUpdateHint();
+  refreshButtons();
+  haDelay(1300).then((ok) => { if (ok && ha.running) haNextTrial(); });
+}
+
+function haRetry(message) {
+  if (!ha.running) return;
+  ha.token += 1;
+  ha.phase = "between";
+  clearTrialTimers();
+  stopAudio();
+  ha.recording = false;
+  ha.onsetCtx = null;
+  if (ha.node) ha.node.port.postMessage({ cmd: "disarm" });
+  setBar(0);
+  setStateLabel("重试");
+  setStage(message, "early");
+  haUpdateHint();
+  refreshButtons();
+  haDelay(1100).then((ok) => { if (ok && ha.running) haNextTrial(); });
+}
+
+/* ---------- audio & trial flow ---------- */
+
+async function haInitAudio() {
+  ha.ctx = new AudioContext();
+  if (ha.ctx.state === "suspended") await ha.ctx.resume();
+  const audio = {
+    channelCount: 1,
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: false,
+  };
+  ha.stream = await navigator.mediaDevices.getUserMedia({ audio });
+  const blob = new Blob([REPEAT_WORKLET_CODE], { type: "application/javascript" });
+  const url = URL.createObjectURL(blob);
+  try { await ha.ctx.audioWorklet.addModule(url); }
+  finally { URL.revokeObjectURL(url); }
+  ha.source = ha.ctx.createMediaStreamSource(ha.stream);
+  ha.node = new AudioWorkletNode(ha.ctx, "repeat-processor");
+  ha.sink = ha.ctx.createGain();
+  ha.sink.gain.value = 0;
+  ha.source.connect(ha.node);
+  ha.node.connect(ha.sink);
+  ha.sink.connect(ha.ctx.destination);
+  const levels = [];
+  ha.node.port.onmessage = (e) => {
+    const d = e.data || {};
+    if (d.type === "level") levels.push(Number(d.rms) || 0);
+    else if (d.type === "onset") haOnOnset(Number(d.t) || 0);
+    else if (d.type === "end") haOnEnd(Number(d.t) || 0);
+    else if (d.type === "pcm") {
+      if (ha.recording) ha.pcm.push(new Int16Array(d.buf));
+    }
+  };
+  ha.phase = "calibrate";
+  ha.node.port.postMessage({ cmd: "calibrate", on: true });
+  setStage("正在校准环境噪声，请保持安静…", "wait");
+  setStateLabel("校准中");
+  await haDelay(600);
+  if (!ha.running) return false;
+  ha.node.port.postMessage({ cmd: "calibrate", on: false });
+  const avg = levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : 0.004;
+  ha.threshold = Math.max(0.025, avg * 5 + 0.008);
+  ha.node.port.postMessage({ cmd: "threshold", value: ha.threshold });
+  return true;
+}
+
+async function haGetBuffer(probe) {
+  const key = probe.audio_url;
+  if (ha.buffers.has(key)) return ha.buffers.get(key);
+  try {
+    const resp = await fetch(key, { cache: "force-cache" });
+    if (!resp.ok) return null;
+    const data = await resp.arrayBuffer();
+    const buf = await ha.ctx.decodeAudioData(data);
+    ha.buffers.set(key, buf);
+    return buf;
+  } catch (_) {
+    return null;
+  }
+}
+
+function haStartPlayback(buf) {
+  const ctx = ha.ctx;
+  stopAudio();
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  const c0 = ctx.currentTime;
+  const t0 = performance.now();
+  const outLat = Number.isFinite(ctx.outputLatency)
+    ? ctx.outputLatency
+    : (Number.isFinite(ctx.baseLatency) ? ctx.baseLatency : 0);
+  const startAt = c0 + 0.12;
+  ha.audioStartCtx = startAt + outLat;
+  ha.audioDurS = buf.duration;
+  ha.audioEndCtx = ha.audioStartCtx + buf.duration;
+  ha.audioStartPerf = t0 + (ha.audioStartCtx - c0) * 1000;
+  ha.audioEndPerf = ha.audioStartPerf + buf.duration * 1000;
+  ha.audioSrc = src;
+  ha.phase = "playing";
+  ha.onsetCtx = null;
+  ha.endHandled = false;
+  ha.pcm = [];
+  ha.recording = true;
+  if (ha.node) ha.node.port.postMessage({ cmd: "arm" });
+  src.start(startAt);
+  ha.timers.push(setTimeout(() => {
+    if (!ha.running || ha.phase !== "playing") return;
+    setStateLabel("播放中");
+    setStage("正在播放…听到就立刻开口复述（可边听边说）", "playing");
+    haStartProgress();
+    refreshButtons();
+  }, Math.max(0, ha.audioStartPerf - performance.now())));
+  ha.timers.push(setTimeout(() => {
+    if (!ha.running || ha.phase !== "playing") return;
+    ha.phase = "after";
+    setBar(1);
+    els.haAudioTime.textContent = "音频 " + ha.audioDurS.toFixed(2) + " s 已结束";
+    if (ha.onsetCtx === null) {
+      setStateLabel("音频结束 · 等待复述");
+      setStage("音频结束，请开口复述；说完停顿约 1 秒自动结束", "after");
+    } else {
+      setStateLabel("音频结束 · 复述中");
+      setStage("音频结束，请把复述说完（停顿约 1 秒自动结束）", "after");
+    }
+    ha.noOnsetTimer = setTimeout(() => {
+      ha.noOnsetTimer = 0;
+      if (!ha.running || ha.onsetCtx !== null) return;
+      if (ha.phase !== "after") return;
+      haRetry("没有检测到复述，这次重来…");
+    }, 5500);
+    refreshButtons();
+  }, Math.max(0, ha.audioEndPerf - performance.now())));
+}
+
+async function haNextTrial() {
+  if (!ha.running) return;
+  if (ha.index >= ha.total) { haFinish(); return; }
+  const item = ha.queue[ha.index];
+  ha.token += 1;
+  ha.current = item;
+  ha.phase = "prepare";
+  ha.onsetCtx = null;
+  ha.endHandled = false;
+  ha.recording = false;
+  ha.pcm = [];
+  clearTrialTimers();
+  stopAudio();
+  if (ha.node) ha.node.port.postMessage({ cmd: "disarm" });
+  setBar(0);
+  els.haAudioTime.textContent = "音频未播放";
+  setStateLabel("准备中");
+  haUpdateHint();
+  setStage("第 " + (ha.index + 1) + " / " + ha.total + " 句：准备…（建议戴耳机）听到音频就立刻开口复述", "wait");
+  refreshButtons();
+  const pair = await Promise.all([haDelay(900), haGetBuffer(item)]);
+  if (!ha.running || ha.phase !== "prepare" || ha.current !== item) return;
+  if (!pair[1]) {
+    setStage("音频加载失败：" + item.audio_url, "early");
+    haStopTest();
+    return;
+  }
+  haStartPlayback(pair[1]);
+}
+
+/* ---------- start / stop / finish ---------- */
+
+async function haStartTest() {
+  if (ha.running || !haProbes.length) return;
+  const scope = els.scope.value;
+  let list = haProbes.slice();
+  if (scope === "zh") list = list.filter((p) => String(p.language).startsWith("zh"));
+  else if (scope === "en") list = list.filter((p) => String(p.language).startsWith("en"));
+  else if (scope === "quick") {
+    const want = ["asr_zh_short_02", "asr_zh_daily_02", "asr_zh_pause_01", "asr_zh_long_02"];
+    list = want.map((id) => haProbes.find((p) => p.id === id)).filter(Boolean);
+  }
+  if (!list.length) return;
+  ha.queue = list;
+  ha.total = list.length;
+  ha.index = 0;
+  ha.results = [];
+  ha.current = null;
+  ha.pending = [];
+  ha.timers = [];
+  ha.running = true;
+  ha.phase = "init";
+  els.haRows.innerHTML = "";
+  haRenderSummary();
+  haUpdateHint();
+  refreshButtons();
+  try {
+    const ok = await haInitAudio();
+    if (!ok || !ha.running) return;
+  } catch (err) {
+    ha.running = false;
+    ha.phase = "done";
+    haCancelPending();
+    cleanupAudio();
+    refreshButtons();
+    setStateLabel("无法开始");
+    setStage("无法开始：" + (err && err.message ? err.message : err) + "（需要可用的麦克风）", "early");
+    return;
+  }
+  haNextTrial();
+}
+
+function haFinish() {
+  if (!ha.running) return;
+  ha.running = false;
+  ha.phase = "done";
+  haCancelPending();
+  cleanupAudio();
+  haRenderSummary();
+  const st = haStats();
+  if (st) {
+    setStateLabel("测试完成");
+    setStage(
+      "测试完成！共 " + st.n + " 句，首声中位数 " + Math.round(st.first_p50) + " ms，尾延迟中位数 " +
+      Math.round(st.eos_p50) + " ms，完全正确率 " + Math.round(st.exact * 100) + "%",
+      "done"
+    );
+  } else {
+    setStage("测试完成，但没有有效数据", "early");
+  }
+  haUpdateHint();
+  refreshButtons();
+}
+
+function haStopTest() {
+  if (!ha.running) return;
+  ha.running = false;
+  ha.token += 1;
+  ha.phase = "done";
+  haCancelPending();
+  cleanupAudio();
+  haRenderSummary();
+  setStateLabel("已停止");
+  setStage(
+    ha.results.length ? "已停止，保留已完成的 " + ha.results.length + " 句结果" : "已停止",
+    "wait"
+  );
+  haUpdateHint();
+  refreshButtons();
+}
+
+/* ---------- events & init ---------- */
+
+els.haStart.addEventListener("click", haStartTest);
+els.haStop.addEventListener("click", haStopTest);
+window.addEventListener("beforeunload", () => {
+  ha.running = false;
+  haCancelPending();
+  cleanupAudio();
+});
+
+async function loadProbes() {
+  try {
+    const resp = await fetch("/api/probes", { cache: "no-store" });
+    const data = await resp.json();
+    haProbes = Array.isArray(data.probes) ? data.probes.filter((p) => p && p.expected && p.audio_url) : [];
+  } catch (_) {
+    haProbes = [];
+  }
+  if (!haProbes.length) {
+    setStage("无法加载 ASR 探测集（probes/asr.toml），请确认服务从项目目录启动", "early");
+  }
+  refreshButtons();
+}
+
+refreshButtons();
+loadProbes();
+</script>
+</body>
+</html>

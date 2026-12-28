@@ -204,6 +204,74 @@ commands, and HTTP helpers `GET /api/config`, `GET /api/probe?id=PROBE_ID`,
 `GET /models` are available for scripting. A browser on `http://127.0.0.1` may
 use the microphone without HTTPS.
 
+### Human latency demos (standalone, browser-only)
+
+Four small standalone demos collect **human baselines** with the same browser
+microphone/timing techniques; all live in `tools/humandelaybench/`, use only
+the Python standard library (`simple_page_server.py`) and run fully locally.
+
+```bash
+python tools/humandelaybench/reaction_demo_server.py      # http://127.0.0.1:8768/
+python tools/humandelaybench/human_tts_demo_server.py     # http://127.0.0.1:8769/
+python tools/humandelaybench/human_asr_demo_server.py     # http://127.0.0.1:8770/
+python tools/humandelaybench/human_dialog_demo_server.py  # http://127.0.0.1:8771/
+```
+
+**Human reaction speed (`reaction_demo.html`)**: after a random 1.2–2.8 s
+wait it plays an 880 Hz beep; the user reacts by pressing Space or, in voice
+mode, by starting to speak (AudioWorklet onset detection after a ~0.6 s
+ambient-noise calibration). Early reactions are counted as false starts and
+retried; valid trials report P50, P95, min/max, per-trial times, and a
+comparison with the locally measured streaming ASR EOS→complete P50 values and
+the ~200 ms conversational turn-gap reference. Timing compensates for
+`AudioContext.outputLatency` but remains browser-grade (tens of ms of
+sound-card/mic jitter), not a lab-grade measurement.
+
+**Human TTS latency (`human_tts_demo.html`)**: treats the person as a
+"TTS engine". The page serves the Chinese TTS probe sentences from
+`probes/tts.toml` (`GET /api/texts`); after a random 0.7–1.4 s 「准备…」 delay
+a sentence appears and the user reads it aloud immediately. AudioWorklet onset
+and end-of-speech detection (0.9 s trailing silence) measure **首音延迟 (Human
+TTFA)** = text shown → first voiced sound, **读完耗时** = text shown → last
+voiced sound, speech rate (chars/s) and RTF (total / speech time). It reports
+P50/P95 plus a per-sentence table and compares with the DeepSeek TTS reference
+(measured audible TTFA P50 ≈ 1373 ms, total P50 ≈ 1606 ms, RTF P50 ≈ 0.44) and
+points at `tools/tts_demo_server.py` for machine TTS runs.
+
+**Human ASR latency (`human_asr_demo.html`)**: treats the person as an
+"ASR engine" using a **listen-and-repeat (shadowing)** task instead of typing,
+so keyboard/IME speed does not pollute the latency. The page serves the
+DelayBench ASR probe set from `probes/asr.toml` (`GET /api/probes`) and the
+probe WAVs (`/audio/asr/<name>`); each prompt plays once through Web Audio
+while the microphone is captured through an AudioWorklet (after a ~0.6 s
+ambient-noise calibration); the user repeats immediately, overlapping the
+audio or after it ends, and stops naturally (~0.9 s trailing silence). Metrics
+mirror the machine ASR benchmark: **首声延迟** = audible audio start → mic
+onset, **尾延迟 (EOS→repeat end)** = audio end → last voiced sample (0 and
+marked 「语音中完成」 if finished before the audio ends), plus the repetition
+recording (16 kHz mono PCM) POSTed to `/api/score`, which transcribes it with
+the local `zipformer-multilingual-2025-02-10` streaming model (2.4 s trailing
+silence flush) and scores CER (zh) / WER (en) with the same normalization as
+`delaybench.accuracy`. Headphones are recommended so the probe audio does not
+leak into the microphone. Results show P50/P95, exact-match rate, mean error
+rate, per-probe table, and references to the locally measured streaming-model
+EOS/first-partial latencies and the DeepSeek ASR run. Human repetition includes
+speech planning and articulation, and the judge model adds its own ~0–1%
+error, so the numbers are a scale reference rather than like-for-like.
+
+**Human dialog response latency (`human_dialog_demo.html`)**: measures the
+turn-taking gap in a spoken exchange. Prompts are the same `probes/asr.toml`
+utterances (`GET /api/prompts`, `/audio/asr/<name>`); each plays once and the
+user replies naturally in their own words (no fixed answer, no typing). The
+AudioWorklet detects the first voiced sample (after a ~0.6 s ambient-noise
+calibration) and end of speech (~0.9 s silence). Metrics: **响应启动延迟** =
+prompt audio end → response onset (signed; negative = user started before the
+prompt finished, counted as overlap/barge-in), **回应时长**, and total
+completion from prompt end to response end. Results show P50/P95, overlap
+count, a per-prompt table, the ~200 ms conversational turn-gap reference and
+machine references (streaming ASR EOS P50, DeepSeek ASR / TTS). Headphones are
+recommended to avoid speaker leakage into the microphone.
+
 ### Live TTS demo (local server)
 
 `tools/tts_demo_server.py` serves a single-page UI at
