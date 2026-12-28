@@ -31,6 +31,27 @@ def wav_info(data: bytes) -> dict[str, float | int]:
     }
 
 
+def read_wav_mono_float32(data: bytes) -> tuple[int, list[float]]:
+    """Decode a 16-bit mono PCM WAV into normalized float samples in [-1, 1]."""
+    try:
+        with wave.open(io.BytesIO(data), "rb") as w:
+            channels = w.getnchannels()
+            width = w.getsampwidth()
+            rate = w.getframerate()
+            frames = w.readframes(w.getnframes())
+    except (wave.Error, EOFError) as exc:
+        raise ValueError(f"not a readable PCM WAV file: {exc}") from exc
+    if channels != 1 or width != 2:
+        raise ValueError(
+            "streaming ASR requires 16-bit mono PCM WAV; "
+            f"got {width * 8}-bit, {channels} channel(s)"
+        )
+    if rate <= 0:
+        raise ValueError("WAV sample rate must be positive")
+    samples = pcm16_samples(frames)
+    return rate, [s / 32768.0 for s in samples]
+
+
 def pcm16_samples(pcm: bytes) -> array.array:
     samples = array.array("h")
     usable = pcm[: len(pcm) - (len(pcm) % 2)]

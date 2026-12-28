@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ssl
 import time
 
 import httpx
@@ -37,7 +38,12 @@ class DeepSeekASR:
     @property
     def _http(self) -> httpx.AsyncClient:
         if self._client is None:
-            self._client = httpx.AsyncClient(timeout=httpx.Timeout(self.timeout_s))
+            # Use the system trust store; some environments ship an outdated
+            # certifi bundle that fails against DeepSeek's certificate chain.
+            self._client = httpx.AsyncClient(
+                timeout=httpx.Timeout(self.timeout_s),
+                verify=ssl.create_default_context(),
+            )
         return self._client
 
     async def transcribe(self, wav_bytes: bytes) -> ASRResult:

@@ -41,8 +41,10 @@ stable P50/P95 latency measurements. Accuracy is reported as a secondary signal
    the variance users feel.
 7. **Explicit timing boundaries.** Warm versus cold connection setup is a
    first-class option, and every latency definition is written down below.
-8. **No key handling.** Credentials are read only from `DEEPSEEK_API_KEY`; they
-   are never written to reports or passed on the command line.
+8. **No key in reports or command line.** Credentials are read from a config
+   file (`delaybench.toml`, `--config PATH`, or `.env`) or the
+   `DEEPSEEK_API_KEY` environment variable; they are never written to reports,
+   logs, or passed as command-line arguments.
 
 ## Install
 
@@ -53,6 +55,13 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
+
+# Optional: local CPU streaming ASR and local CPU TTS via sherpa-onnx
+pip install -e ".[sherpa]"
+# Optional: MOSS-TTS-Nano native streaming TTS (onnxruntime + sentencepiece)
+pip install -e ".[moss]"
+# Optional: M5-TTS-50M ONNX streaming TTS (onnxruntime + scipy + soundfile + tokenizers)
+pip install -e ".[m5]"
 ```
 
 ## Quick start
@@ -64,16 +73,51 @@ delaybench tts --provider fake --repeats 2
 delaybench asr --provider fake --repeats 1
 ```
 
-Run the real DeepSeek tracks:
+Configure the DeepSeek API key in a local config file (gitignored
+`delaybench.toml`) or via the environment:
+
+```toml
+# delaybench.toml
+[deepseek]
+api_key = "sk-..."
+base_url = "https://api.deepseek.com"   # optional
+```
 
 ```bash
-export DEEPSEEK_API_KEY=...          # PowerShell: $env:DEEPSEEK_API_KEY="..."
 delaybench tts --repeats 5 --connect warm
 delaybench asr --repeats 5 --warmup 1
+# optional explicit config file (TOML or .env):
+delaybench tts --config path/to/delaybench.toml --repeats 5
 ```
+
+Credential resolution order: explicit `--config PATH` (or `DELAYBENCH_CONFIG`)
+→ `DEEPSEEK_API_KEY` environment variable → default config files
+`delaybench.toml`, `.delaybench.toml`, `.env` in the project root / current
+directory, then `~/.config/delaybench/config.toml` (and
+`%APPDATA%/delaybench/config.toml`). `.env` files use
+`DEEPSEEK_API_KEY=...`; TOML files use `[deepseek] api_key = "..."` (or
+top-level `deepseek_api_key`). `delaybench.toml` and `.env` are gitignored.
 
 Outputs default to `results/tts.json` + `results/tts.md` and
 `results/asr.json` + `results/asr.md`.
+
+Run local CPU streaming ASR with sherpa-onnx (no API key, no network during the
+run). Download a streaming model directory from the
+[sherpa-onnx pre-trained models](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/index.html)
+docs, for example the X-ASR zh-en streaming Zipformer:
+
+```bash
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2
+tar xjf sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2
+delaybench asr --provider sherpa-onnx \
+  --model-dir sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05 \
+  --repeats 5
+```
+
+The model directory must contain `tokens.txt` plus `encoder*.onnx`,
+`decoder*.onnx` and (for transducer models) `joiner*.onnx`. Streaming
+transducer and streaming paraformer exports are auto-detected; if both int8 and
+fp32 files are present, `--precision auto` prefers `.int8.onnx`.
 
 Useful options:
 
@@ -87,6 +131,15 @@ Useful options:
 | `--voice stella` | DeepSeek TTS voice |
 | `--duration-buckets 0,1.5,3,5` | ASR curve bucket edges in seconds |
 | `--out PATH` / `--md PATH` | Report destinations |
+| `--provider sherpa-onnx` | Local CPU streaming ASR (ASR track only) |
+| `--model-dir PATH` | sherpa-onnx model directory (required for `sherpa-onnx`) |
+| `--precision auto\|int8\|fp32` | Model file precision (`auto` prefers int8) |
+| `--model-type auto\|transducer\|paraformer` | sherpa-onnx model family (default auto) |
+| `--num-threads N` | ONNX Runtime intra-op threads (default 2) |
+| `--decoding-method greedy_search\|modified_beam_search` | Streaming decoder method |
+| `--feed-ms MS` | Audio chunk size fed to the recognizer (default 20) |
+| `--unpaced` | Feed audio as fast as possible instead of real-time pacing |
+| `--tail-padding-s S` | Trailing silence flushed after input ends (default 1.2) |
 | `list --track asr\|tts` | Show the probe list |
 
 ## Open-source streaming ASR leaderboard
@@ -122,23 +175,256 @@ python tools/run_oss_bench.py && python tools/run_oss_offline.py
 python tools/build_leaderboard.py
 ```
 
-### Live microphone demo (CPU, local)
+### Live ASR demo (microphone + optional DeepSeek ASR)
 
-`tools/live_demo_server.py` serves a single-page UI at
-`http://127.0.0.1:8765/` that captures the microphone in the browser, resamples
-to 16 kHz mono PCM in 100 ms chunks and streams it over WebSocket to a local
-sherpa-onnx `OnlineRecognizer`. Partial transcripts update while you speak;
-「结束本句」 flushes the utterance into the confirmed list. Audio never leaves
-the machine.
+`tools/live_demo_server.py` serves a single-page microphone ASR UI at
+`http://127.0.0.1:8767/` with one engine selector:
+
+- **本地流式 ASR（sherpa-onnx，CPU）** — captures the browser microphone,
+  resamples to 16 kHz mono PCM in 100 ms chunks and streams them over
+  WebSocket to a local sherpa-onnx `OnlineRecognizer`. Partial transcripts
+  update while you speak; 「结束本句」 confirms the sentence (with 1.2 s tail
+  silence flush) and keeps listening. Models under `models/` are listed
+  automatically; a cached X-ASR 480ms int8 model is also detected. Audio never
+  leaves the machine.
+- **DeepSeek ASR（云端，一次性，可选）** — records the same microphone input;
+  clicking 「结束本句」 uploads the recorded 16 kHz mono WAV and shows the full
+  transcript plus end-to-end latency, audio duration and latency/audio ratio.
+  DeepSeek ASR is one-shot/non-streaming (no partial text). The API key is read
+  from `delaybench.toml` / `--config` / `.env` / `DEEPSEEK_API_KEY` and is
+  never sent to the browser.
 
 ```bash
-python tools/live_demo_server.py            # default model: zipformer-multilingual-2025-02-10
-python tools/live_demo_server.py --port 8765 --model zipformer-zh-14M-2023-02-23
+python tools/live_demo_server.py            # http://127.0.0.1:8767/
+python tools/live_demo_server.py --port 8767 --config delaybench.toml
 ```
 
-The model dropdown lists every streaming model whose files are already under
-`models/`; switching models loads on demand and caches the recognizer. A
-browser on `http://127.0.0.1` may use the microphone without HTTPS.
+The underlying WebSocket also accepts `deepseek_probe` / `deepseek_audio`
+commands, and HTTP helpers `GET /api/config`, `GET /api/probe?id=PROBE_ID`,
+`GET /models` are available for scripting. A browser on `http://127.0.0.1` may
+use the microphone without HTTPS.
+
+### Live TTS demo (local server)
+
+`tools/tts_demo_server.py` serves a single-page UI at
+`http://127.0.0.1:8766/`. Type or pick text and click 「合成并播放」: the local
+server streams PCM16 24 kHz mono chunks from the provider over WebSocket as
+they arrive, and the page schedules them through Web Audio as soon as the first
+chunk arrives. The page shows the browser-observed time to the first PCM chunk
+next to the DelayBench server metrics (first audio, leading silence, audible
+TTFA, total stream time, RTF), keeps a history with replay, and 「停止」 cancels
+both playback and the upstream stream.
+
+The default `deepseek` provider streams from DeepSeek TTS and reads the key
+from the config file (`delaybench.toml`, `--config PATH`, or `.env`) or the
+`DEEPSEEK_API_KEY` environment variable; the key is never sent to the browser.
+The server logs only the credential source (config path or `environment`), not
+the key. With `--deepseek-transport auto` (default) it tries the documented
+WebSocket endpoint first and automatically falls back to
+`POST /v1/tools/tts` (chunked PCM response streaming) if the WebSocket
+handshake/connect fails before audio starts; `websocket` and `http` force one
+transport. The page status and history record which transport was used. Each
+synthesis opens a fresh connection, so connection setup is included in
+first-audio latency and reported separately as `connect_ms`. Without a key, or
+with `--provider tone`, an offline sine-tone placeholder is available to
+exercise the streaming and playback path; it is not speech.
+
+```bash
+# Uses ./delaybench.toml (or --config PATH / DEEPSEEK_API_KEY)
+python tools/tts_demo_server.py      # http://127.0.0.1:8766/
+python tools/tts_demo_server.py --port 8766 --voice stella
+python tools/tts_demo_server.py --config path/to/delaybench.toml
+```
+
+#### Local CPU TTS provider (sherpa-onnx)
+
+Pass `--local-model-dir PATH` to load a specific sherpa-onnx offline TTS model
+on CPU, or let the server **auto-discover** local TTS models under `models/`
+and `~/.cache/delaybench/models/` (plus any `--models-dir` roots). Requires the
+`sherpa` extra: `sherpa-onnx` + `numpy`. Supported layouts (auto-detected,
+`--local-model-type` overrides): **VITS, Piper, Matcha, Kokoro, Kitten,
+Supertonic, Pocket TTS** and **ZipVoice**. Matcha/ZipVoice vocoders are also
+looked up in the model directory's parent; ASR model directories are ignored.
+Discovered models are ordered Matcha → Piper → VITS → Kokoro → Kitten →
+Supertonic → Pocket → ZipVoice, and the first one is the default
+(`--local-model ID` picks another).
+
+When several local models are available, the page shows a 「本地模型」 dropdown.
+The default model is preloaded at startup; switching models loads the selected
+model in the background (about 1–2 s the first time) and caches it for later
+switches. Every model runs in a worker thread and forwards chunks to the
+browser as `OfflineTts.generate` produces them; synthesis is serialized per
+model instance; `connect_ms` is 0 for this provider. When `--provider auto` is
+used, the default is DeepSeek if a DeepSeek key is configured, otherwise local
+if available, otherwise MOSS, otherwise tone.
+
+These models are **offline TTS**, not native streaming synthesis: the model
+generates an utterance (or sentence) chunk by chunk and the callback delivers
+each finished chunk to the browser immediately. Short sentences are often a
+single chunk; first-audio latency is the time until the first generated chunk
+is ready, which is why fast models such as Matcha still feel instant on CPU.
+
+```bash
+# Auto-discover models already unpacked under models/ or ~/.cache/delaybench/models/
+python tools/tts_demo_server.py
+# Optional: add another model root, or choose the default model id
+python tools/tts_demo_server.py --models-dir D:\my_tts_models --local-model kokoro-multi-lang-v1_0
+
+# VITS (Chinese, 22.05 kHz, many speakers; e.g. vits-zh-hf-theresa)
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-zh-hf-theresa.tar.bz2
+tar xjf vits-zh-hf-theresa.tar.bz2
+python tools/tts_demo_server.py --local-model-dir vits-zh-hf-theresa
+
+# Matcha (Chinese, 22.05 kHz; needs the separate vocoder)
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/matcha-icefall-zh-baker.tar.bz2
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos-22khz-univ.onnx
+tar xjf matcha-icefall-zh-baker.tar.bz2
+python tools/tts_demo_server.py --local-model-dir matcha-icefall-zh-baker \
+  --local-vocoder vocos-22khz-univ.onnx
+
+# Kokoro multilingual (Chinese + English, 24 kHz)
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2
+tar xjf kokoro-multi-lang-v1_0.tar.bz2
+python tools/tts_demo_server.py --local-model-dir kokoro-multi-lang-v1_0 \
+  --local-voice "speaker 47"
+
+# Supertonic int8 (en/ko/es/pt/fr, 44.1 kHz; --local-lang selects language,
+# --local-steps N controls flow steps; default 8)
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-tts-int8-2026-03-06.tar.bz2
+tar xjf sherpa-onnx-supertonic-tts-int8-2026-03-06.tar.bz2
+python tools/tts_demo_server.py --local-model-dir sherpa-onnx-supertonic-tts-int8-2026-03-06 --local-lang en
+
+# Pocket TTS int8 (voice cloning; reference audio auto-picked from test_wavs/)
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2
+tar xjf sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2
+python tools/tts_demo_server.py --local-model-dir sherpa-onnx-pocket-tts-int8-2026-01-26
+
+# Kitten nano int8 (English, 8 voices, 24 kHz; sherpa-onnx 2.x needs a lexicon)
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kitten-nano-en-v0_8-int8.tar.bz2
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+tar xjf kitten-nano-en-v0_8-int8.tar.bz2
+mv lexicon-en-us.txt kitten-nano-en-v0_8-int8/
+python tools/tts_demo_server.py --local-model-dir kitten-nano-en-v0_8-int8
+
+# ZipVoice distill int8 (zh-en zero-shot voice cloning; 24 kHz vocoder required)
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-zipvoice-distill-int8-zh-en-emilia.tar.bz2
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/vocoder-models/vocos_24khz.onnx
+tar xjf sherpa-onnx-zipvoice-distill-int8-zh-en-emilia.tar.bz2
+python tools/tts_demo_server.py --local-model-dir sherpa-onnx-zipvoice-distill-int8-zh-en-emilia \
+  --local-vocoder vocos_24khz.onnx
+
+# Piper Chinese (use a sherpa-onnx package that ships lexicon.txt, e.g. xiao_ya)
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-zh_CN-xiao_ya-medium.tar.bz2
+tar xjf vits-piper-zh_CN-xiao_ya-medium.tar.bz2
+python tools/tts_demo_server.py --local-model-dir vits-piper-zh_CN-xiao_ya-medium
+```
+
+Notes on the newer families:
+
+- **Piper / Kitten**: sherpa-onnx 2.x removed the built-in espeak-ng frontend,
+  so `espeak-ng-data/` alone is not enough. Piper packages need a shipped
+  `lexicon.txt` (e.g. `vits-piper-zh_CN-xiao_ya-medium`; the raw upstream
+  `zh_CN-huayan-medium` package has no lexicon and will fail), and Kitten needs
+  `lexicon-en-us.txt` in its model directory.
+- **Supertonic**: `generate` needs a `GenerationConfig` with
+  `extra["lang"]`; the server passes `--local-lang` (default `en`) and
+  `--local-steps` (default 8; 2–4 is faster and still intelligible).
+- **Pocket TTS / ZipVoice**: zero-shot voice cloning need a reference clip;
+  the server auto-picks the first WAV in the model's `test_wavs/` (or
+  `--local-reference-audio`). ZipVoice also needs the matching transcript,
+  auto-read from `test_wavs/prompt.txt` (or `--local-reference-text`).
+- The page auto-selects an English sample when a Kitten/Pocket/Supertonic
+  model is loaded; Piper/ZipVoice work with the Chinese samples.
+
+Other local options: `--local-threads N` (default 4; raise to 8 for heavier
+models like Kokoro on multicore CPUs), `--local-speed S` (default 1.0),
+`--local-voice "speaker N"` (default speaker for the default model),
+`--local-lang`, `--local-steps`, `--local-reference-audio`,
+`--local-reference-text`, `--local-data-dir`, `--local-dict-dir`,
+`--local-rule-fsts` (defaults auto-discover `espeak-ng-data/`, `dict/` and all
+`*.fst` in the model directory), `--models-dir PATH` (extra auto-discovery
+root, repeatable) and `--local-model ID` (default model when several are
+available).
+
+Voice selection:
+
+- The dropdown lists all speakers when a model has at most 64 speakers
+  (Kokoro v1.0 has 54), otherwise the first 20 (`speaker 0`, ...).
+  `--local-voice "speaker N"` sets the default and can pick any valid ID
+  (for example VITS `vits-zh-hf-theresa` has 804 speakers).
+- For `kokoro-multi-lang-v1_0`, speaker 0 is an **English** voice. Chinese
+  voices are `speaker 45–48` (female) and `speaker 49–52` (male); the demo
+  defaults to `speaker 47` (`zf_xiaoxiao`). Picking speaker 0 for Chinese text
+  gives a noticeably foreign pronunciation.
+- `matcha-icefall-zh-baker` is a single clean Chinese voice and the fastest
+  model in the smoke tests; VITS `vits-zh-hf-theresa` has many speakers whose
+  timbre varies.
+- `kokoro-int8-multi-lang-v1_1` (103 speakers) is also auto-detected: 0–2 are
+  English, 3–57 Chinese female (`speaker 3` = `zf_001` is the default), and
+  58–102 Chinese male. On the test machine its int8 ONNX export was much
+  slower than v1.0 (RTF > 1 at 4 threads); benchmark before preferring it.
+
+#### MOSS-TTS-Nano provider (native streaming, ONNX CPU)
+
+MOSS-TTS-Nano (OpenMOSS) is a native streaming autoregressive TTS model
+(audio tokenizer + ~100M LLM). The demo exposes it as the `moss` provider: it
+decodes audio tokens frame-by-frame and streams 48 kHz PCM chunks immediately
+(the server downmixes its stereo output to mono for the browser). It supports
+18 built-in voices (`Junhao` is the default; use `--moss-voice NAME`) and
+Chinese/English/other languages without reference audio.
+
+The pure ONNX/numpy runtime from OpenMOSS is vendored as
+`tools/moss_ort_runtime.py` (Apache-2.0), so torch and WeTextProcessing are
+not required; text is encoded with SentencePiece and phrase splitting is done
+by the demo backend. Install `onnxruntime` and `sentencepiece`
+(`pip install -e ".[moss]"`), place the HuggingFace ONNX repos under
+`~/.cache/delaybench/models/moss-tts-nano/{MOSS-TTS-Nano-100M-ONNX,MOSS-Audio-Tokenizer-Nano-ONNX}`
+(auto-detected) or pass `--moss-model-dir PATH`.
+
+```bash
+python tools/tts_demo_server.py \
+  --moss-model-dir ~/.cache/delaybench/models/moss-tts-nano \
+  --moss-voice Junhao --moss-threads 4
+```
+
+Other MOSS options: `--moss-sample-mode fixed|greedy|full` (default `fixed`),
+`--moss-threads N` (default 4), `--moss-voice NAME`; `--provider moss` makes
+it the default provider. The page selects the provider `MOSS-TTS-Nano（本地流式 CPU）`
+and its voice list comes from the manifest.
+
+#### M5-TTS-50M provider (ONNX CPU streaming)
+
+M5-TTS (ASLP-lab) is a 50M-parameter multilingual/multi-dialect LM with
+zero-shot voice cloning and CPU streaming. The demo integrates the pure ONNX
+path (`ASLP-lab/M5-TTS-50M-ONNX`) in `tools/m5_tts_backend.py`: it uses the
+cached codec decoder, tokenizer and ONNX Runtime directly (no torch or
+WeTextProcessing; target text is passed through without TN normalization).
+The ONNX checkpoint supports reference-based cloning only, so the `m5` provider
+has one fixed voice (`reference`) cloned from the reference WAV/transcript.
+
+Download the ONNX files into `~/.cache/delaybench/models/m5-tts-50m-onnx/`:
+`manifest.json`, `tokenizer.json`, `text_embeddings.npy`, `audio_embeddings.npy`,
+`backbone.onnx`, `depth_frame.onnx`, `codec_encoder.onnx`,
+`codec_decoder_cached.onnx`, `codec_cached.json`, plus a reference WAV
+(default `<model-dir>/reference.wav`; the upstream
+`assets/aslp_default_voice.wav` with transcript
+`猪携带该疾病，然后通过蚊子传染给人类。` is used as the default).
+`tokenizers` must be `0.22.x` (1.x changed the API incompatibly).
+
+```bash
+pip install -e ".[m5]"
+python tools/tts_demo_server.py \
+  --m5-model-dir ~/.cache/delaybench/models/m5-tts-50m-onnx \
+  --m5-threads 4 --m5-lang Chinese
+```
+
+Options: `--m5-prompt-wav PATH`, `--m5-prompt-text TEXT` (reference cloning),
+`--m5-lang Chinese|English|German|French|Japanese|Korean`, `--m5-seed N`
+(default 1234), `--m5-threads N` (default 4); `--provider m5` selects it as the
+default provider. Output is 24 kHz mono PCM streamed in ~0.22–0.32 s chunks.
+On the test machine (4 threads) first audio was ~0.4 s, RTF ~0.83–0.88, and
+leading silence varied (0.13–0.52 s); MOSS-TTS-Nano remains lower latency on
+this CPU, while M5-TTS is reported to have lower content error.
 
 ## Metrics
 
@@ -166,6 +452,28 @@ Accuracy (secondary):
 The overall latency aggregate is kept in JSON and shown at the end of the
 Markdown report as secondary, because it depends on the probe set's duration
 mix.
+
+#### Streaming ASR (`--provider sherpa-onnx`)
+
+The sherpa-onnx adapter feeds each WAV into `OnlineRecognizer` in 20 ms chunks
+(`--feed-ms`), paced against the wall clock by default (`--unpaced` disables
+pacing). The ASR duration curve above then uses `latency_ms` from the end of
+the audio feed to the final transcript, which should be nearly flat with audio
+duration. The report adds a **Streaming measurements** section with:
+
+- `first_text_ms`: start of audio → first non-empty partial result (or the
+  final transcript if no partial appeared before the end of audio). Bounded
+  below by the model's built-in chunk size (e.g. 160 / 480 / 960 ms)
+- `eos_to_final_ms` (reported as `latency_ms`): end of the real audio feed →
+  final transcript, including tail padding and final decode
+- `compute_ms` / `rtf`: wall time inside `decode_stream` calls and the ratio to
+  audio duration
+- `partial_updates`: number of times the non-empty partial text changed
+
+The default `--tail-padding-s 1.2` is sized for X-ASR; shorter padding (for
+example 0.66 s) can drop the last character(s) of an utterance. These timings
+are client-side decode timings only; they exclude microphone capture, VAD
+endpointing and playback.
 
 ### TTS
 
@@ -254,7 +562,6 @@ aggregate; use more repeats for tail percentiles or per-bucket P95.
   latency, backchannel false-interrupt rate, pause handling, self-echo
   suppression) using replayed user audio and measured client-side timing.
 - Optional OpenAI-compatible ASR adapter.
-- Optional streaming/partial ASR metrics.
 
 ## License
 

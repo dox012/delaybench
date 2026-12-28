@@ -1,0 +1,1097 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DelayBench · 实时流式语音合成</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --ink: #18212f;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --accent: #2563eb;
+    --accent-soft: #e8f0fe;
+    --ok: #16a34a;
+    --ok-soft: #e7f6ec;
+    --warn: #d97706;
+    --warn-soft: #fdf3e2;
+    --err: #dc2626;
+    --err-soft: #fdecec;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 28px 20px 56px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  header img { width: 44px; height: 44px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .2px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 150px; }
+  .field.grow { flex: 1 1 220px; }
+  label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  select, textarea {
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 8px 11px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    width: 100%;
+    background: #fff;
+  }
+  select {
+    appearance: none;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+    padding-right: 30px;
+    cursor: pointer;
+  }
+  select:disabled, textarea:disabled { opacity: .55; cursor: not-allowed; background-color: #f8fafc; }
+  .text-row { display: flex; flex-direction: column; gap: 5px; margin-top: 14px; }
+  textarea { resize: vertical; min-height: 76px; line-height: 1.55; }
+  textarea:focus, select:focus { outline: none; border-color: #93b4f8; box-shadow: 0 0 0 3px rgba(37, 99, 235, .1); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; align-items: center; }
+  button {
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 10px;
+    padding: 10px 18px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background .12s, opacity .12s, border-color .12s;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+  .btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+  .btn-ghost:hover:not(:disabled) { border-color: #cbd5e1; background: #f8fafc; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 13px; font-weight: 600;
+    padding: 5px 12px; border-radius: 999px;
+    background: #eef2f7; color: var(--muted);
+    margin-left: auto;
+  }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+  .pill.rec { background: var(--ok-soft); color: var(--ok); }
+  .pill.rec .dot { background: var(--ok); animation: pulse 1.1s ease-in-out infinite; }
+  .pill.load { background: var(--warn-soft); color: var(--warn); }
+  .pill.load .dot { background: var(--warn); animation: pulse 1.1s ease-in-out infinite; }
+  .pill.err { background: var(--err-soft); color: var(--err); }
+  .pill.err .dot { background: var(--err); }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
+
+  .live-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; gap: 12px; }
+  .live-head h2, .history h2 { font-size: 14px; margin: 0; color: var(--muted); font-weight: 600; letter-spacing: .3px; }
+  .live-text {
+    min-height: 104px;
+    font-size: 23px;
+    line-height: 1.5;
+    font-weight: 500;
+    padding: 14px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #fbfcfe;
+    word-break: break-word;
+    transition: border-color .2s, background .2s;
+  }
+  .live-text.active { border-color: #bfd4fb; background: #f8fbff; }
+  .live-text .placeholder { color: #9aa7b8; font-size: 16px; font-weight: 400; }
+
+  .progress-wrap { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .progress { flex: 1; height: 8px; border-radius: 999px; background: #eef2f7; overflow: hidden; }
+  .progress > div { height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .08s linear; }
+  .time-label { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 118px; text-align: right; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+  .stat { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  .stat .k { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .3px; }
+  .stat .v { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .stat .v small { font-size: 11px; font-weight: 500; color: var(--muted); }
+
+  .history-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .link-btn { border: 0; background: none; color: var(--accent); padding: 2px 4px; font-size: 12px; font-weight: 600; }
+  .link-btn:hover:not(:disabled) { text-decoration: underline; }
+  .sentences { list-style: none; margin: 0; padding: 0; }
+  .sentences li {
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-top: 8px;
+    background: #fff;
+  }
+  .sentences .top { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+  .sentences .txt { font-size: 16px; font-weight: 500; word-break: break-word; }
+  .sentences .meta { font-size: 12px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .sentences .replay { border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 5px 11px; font-size: 12px; border-radius: 8px; white-space: nowrap; }
+  .sentences .replay:hover:not(:disabled) { background: #f8fafc; border-color: #cbd5e1; }
+  .empty { color: #94a3b8; font-size: 13px; padding: 10px 2px 2px; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.7; margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .note b { color: #475569; font-weight: 600; }
+  .note code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
+  .notice {
+    font-size: 13px;
+    color: var(--muted);
+    background: #eef2f7;
+    border-radius: 10px;
+    padding: 9px 12px;
+    margin-bottom: 16px;
+    line-height: 1.6;
+  }
+  .notice.warn { background: var(--warn-soft); color: #92400e; }
+  .notice.err { background: var(--err-soft); color: #991b1b; }
+  @media (max-width: 640px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .live-text { font-size: 19px; min-height: 88px; }
+    .pill { margin-left: 0; }
+    .time-label { min-width: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/favicon.ico" alt="">
+    <div>
+      <h1>DelayBench · 实时流式语音合成</h1>
+      <div class="sub">流式 PCM 边收边播 · 首音与可听 TTFA 实时统计</div>
+    </div>
+  </header>
+
+  <div id="providerNotice" class="notice">正在连接本地服务…</div>
+
+  <section class="card">
+    <div class="controls">
+      <div class="field grow">
+        <label for="provider">服务提供方</label>
+        <select id="provider" disabled><option>加载中…</option></select>
+      </div>
+      <div class="field grow" id="localModelField" style="display:none">
+        <label for="localModel">本地模型</label>
+        <select id="localModel" disabled></select>
+      </div>
+      <div class="field">
+        <label for="voice">音色</label>
+        <select id="voice" disabled><option>—</option></select>
+      </div>
+      <div class="field grow">
+        <label for="example">示例文本（来自 probes/tts.toml）</label>
+        <select id="example" disabled><option value="">选择示例…</option></select>
+      </div>
+    </div>
+    <div class="text-row">
+      <label for="text">合成文本</label>
+      <textarea id="text" rows="3" maxlength="1000" placeholder="输入要合成的文本，例如：你好，欢迎使用 DelayBench。"></textarea>
+    </div>
+    <div class="buttons">
+      <button id="btnSpeak" class="btn-primary" type="button" disabled>合成并播放</button>
+      <button id="btnStop" class="btn-ghost" type="button" disabled>停止</button>
+      <span id="pill" class="pill"><span class="dot"></span><span id="pillText">连接中</span></span>
+    </div>
+    <p class="note"><b>指标说明：</b>「首音延迟（浏览器）」从点击合成到浏览器收到第一块 PCM 的时间；服务端指标与 DelayBench TTS 基准一致：首音 = 请求发出到首个非空 PCM 帧，前导静音 = PCM 开头低能量时长，可听 TTFA = 首音 + 前导静音，总流时长 = 请求到 finish 事件，RTF = 总流时长 ÷ 音频时长。DeepSeek 每次合成新建连接（连接耗时包含在首音延迟内，并在记录中单独列出）；本地 CPU TTS 模型在服务启动时加载，连接耗时为 0，首音取决于模型首次生成分块的时间。</p>
+  </section>
+
+  <section class="card">
+    <div class="live-head">
+      <h2>当前合成</h2>
+      <span id="liveHint" class="sub"></span>
+    </div>
+    <div id="currentText" class="live-text"><span class="placeholder">输入文本后点击「合成并播放」…</span></div>
+    <div class="progress-wrap">
+      <div class="progress"><div id="progressBar"></div></div>
+      <span id="timeLabel" class="time-label">0.0 / 0.0 s</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">首音延迟（浏览器）</div><div class="v" id="statClientFirst">—</div></div>
+      <div class="stat"><div class="k">首音延迟（服务端）</div><div class="v" id="statServerFirst">—</div></div>
+      <div class="stat"><div class="k">可听 TTFA</div><div class="v" id="statAudible">—</div></div>
+      <div class="stat"><div class="k">总流时长</div><div class="v" id="statTotal">—</div></div>
+      <div class="stat"><div class="k">音频时长</div><div class="v" id="statAudio">—</div></div>
+      <div class="stat"><div class="k">RTF</div><div class="v" id="statRtf">—</div></div>
+    </div>
+  </section>
+
+  <section class="card history">
+    <div class="history-head">
+      <h2>合成记录</h2>
+      <button id="btnClear" class="link-btn" type="button" disabled>清空</button>
+    </div>
+    <ul id="history" class="sentences"></ul>
+    <div id="emptyHistory" class="empty">还没有合成记录。输入文本点击「合成并播放」开始。</div>
+  </section>
+</div>
+
+<script>
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  providerNotice: $("providerNotice"),
+  provider: $("provider"), localModelField: $("localModelField"), localModel: $("localModel"),
+  voice: $("voice"), example: $("example"), text: $("text"),
+  btnSpeak: $("btnSpeak"), btnStop: $("btnStop"), btnClear: $("btnClear"),
+  pill: $("pill"), pillText: $("pillText"), liveHint: $("liveHint"),
+  currentText: $("currentText"), progressBar: $("progressBar"), timeLabel: $("timeLabel"),
+  statClientFirst: $("statClientFirst"), statServerFirst: $("statServerFirst"),
+  statAudible: $("statAudible"), statTotal: $("statTotal"),
+  statAudio: $("statAudio"), statRtf: $("statRtf"),
+  history: $("history"), emptyHistory: $("emptyHistory"),
+};
+
+const state = {
+  config: null,
+  ws: null,
+  reconnectTimer: null,
+  reqCounter: 0,
+  streamActive: false,
+  utterance: null,
+  audioCtx: null,
+  sources: new Set(),
+  playbackInfo: null,
+  rafId: 0,
+  history: [],
+  localModelInfo: null,
+  localModelReady: false,
+  modelLoading: false,
+};
+
+/* ---------- formatting / status ---------- */
+
+function ms(v) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+  return Math.round(Number(v)) + " ms";
+}
+function msFixed(v, digits) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+  return Number(v).toFixed(digits) + " ms";
+}
+function secs(v) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+  return (Number(v) / 1000).toFixed(2) + " s";
+}
+function rtf(v) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+  return Number(v).toFixed(3);
+}
+function pill(kind, text) {
+  els.pill.className = "pill" + (kind ? " " + kind : "");
+  els.pillText.textContent = text;
+}
+function status(text) {
+  els.liveHint.textContent = text || "";
+}
+function notice(text, cls) {
+  els.providerNotice.className = "notice" + (cls ? " " + cls : "");
+  els.providerNotice.textContent = text;
+}
+function wsOpen() {
+  return state.ws && state.ws.readyState === WebSocket.OPEN;
+}
+
+function selectedProvider() {
+  if (!state.config) return null;
+  return (state.config.providers || []).find((p) => p.id === els.provider.value) || null;
+}
+
+function selectedModelId() {
+  const p = selectedProvider();
+  if (!p || p.id !== "local") return "";
+  return els.localModel.value || p.default_model || "";
+}
+
+function populateLocalModels(p) {
+  const models = (p && p.id === "local" && Array.isArray(p.models)) ? p.models : [];
+  els.localModel.innerHTML = "";
+  for (const m of models) {
+    const opt = document.createElement("option");
+    opt.value = m.id;
+    opt.textContent = (m.name || m.id) + " [" + (m.type || "local") + "]";
+    els.localModel.appendChild(opt);
+  }
+  const def = (p && p.default_model) || (models[0] && models[0].id) || "";
+  if (def && models.some((m) => m.id === def)) els.localModel.value = def;
+  els.localModelField.style.display = (p && p.id === "local" && models.length > 1) ? "" : "none";
+}
+
+function currentLocalInfo() {
+  const mid = selectedModelId();
+  if (state.localModelInfo && state.localModelInfo.model === mid) return state.localModelInfo;
+  return null;
+}
+
+function updateVoices(preferred) {
+  const p = selectedProvider();
+  const info = p && p.id === "local" ? currentLocalInfo() : null;
+  let voices = [];
+  if (info && Array.isArray(info.voices) && info.voices.length) {
+    voices = info.voices;
+  } else if (p && Array.isArray(p.voices) && p.voices.length) {
+    voices = p.voices;
+  } else if (p && p.id === "local") {
+    voices = ["speaker 0"];
+  } else {
+    voices = (state.config && state.config.voices) || ["stella"];
+  }
+  els.voice.innerHTML = "";
+  for (const v of voices) {
+    const opt = document.createElement("option");
+    opt.value = v;
+    opt.textContent = v;
+    els.voice.appendChild(opt);
+  }
+  const wanted = preferred || (info && info.default_voice) || (p && p.default_voice) || (state.config && state.config.default_voice);
+  els.voice.value = voices.includes(wanted) ? wanted : voices[0];
+}
+
+function refreshButtons() {
+  const playing = state.sources.size > 0;
+  const p = selectedProvider();
+  const localBlocked = p && p.id === "local" && !state.localModelReady;
+  const blocked = !wsOpen() || state.streamActive || state.modelLoading || localBlocked;
+  els.btnSpeak.disabled = blocked;
+  els.btnStop.disabled = !(state.streamActive || playing);
+  els.btnClear.disabled = state.history.length === 0;
+  els.provider.disabled = !wsOpen() || state.streamActive || state.modelLoading;
+  els.localModel.disabled = !wsOpen() || state.streamActive || state.modelLoading || localBlocked;
+  els.voice.disabled = blocked || els.provider.value === "tone";
+  els.example.disabled = !wsOpen();
+  els.currentText.classList.toggle("active", state.streamActive || playing);
+}
+
+function resetStats() {
+  els.statClientFirst.textContent = "—";
+  els.statServerFirst.textContent = "—";
+  els.statAudible.textContent = "—";
+  els.statTotal.textContent = "—";
+  els.statAudio.textContent = "—";
+  els.statRtf.textContent = "—";
+  els.progressBar.style.width = "0%";
+  els.timeLabel.textContent = "0.0 / 0.0 s";
+}
+
+function setCurrentText(text, placeholder) {
+  els.currentText.innerHTML = "";
+  if (!text) {
+    const span = document.createElement("span");
+    span.className = "placeholder";
+    span.textContent = placeholder || "输入文本后点击「合成并播放」…";
+    els.currentText.appendChild(span);
+    return;
+  }
+  els.currentText.appendChild(document.createTextNode(text));
+}
+
+/* ---------- audio playback ---------- */
+
+function ensureAudio(sampleRate) {
+  const Ctor = window.AudioContext || window.webkitAudioContext;
+  if (state.audioCtx) {
+    const mismatch = sampleRate && Math.abs(state.audioCtx.sampleRate - sampleRate) > 1;
+    if (state.audioCtx.state === "closed" || (mismatch && state.sources.size === 0)) {
+      try { state.audioCtx.close(); } catch (_) {}
+      state.audioCtx = null;
+    }
+  }
+  if (!state.audioCtx) {
+    if (sampleRate) {
+      try { state.audioCtx = new Ctor({ sampleRate }); }
+      catch (_) { state.audioCtx = new Ctor(); }
+    } else {
+      state.audioCtx = new Ctor();
+    }
+  }
+  if (state.audioCtx.state === "suspended") {
+    state.audioCtx.resume().catch(() => {});
+  }
+  return state.audioCtx;
+}
+
+function stopSources() {
+  for (const src of state.sources) {
+    try { src.stop(); } catch (_) {}
+  }
+  state.sources.clear();
+  state.playbackInfo = null;
+}
+
+function scheduleSamples(samples, sampleRate, playback) {
+  const ctx = ensureAudio(sampleRate);
+  const buf = ctx.createBuffer(1, samples.length, sampleRate);
+  buf.getChannelData(0).set(samples);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  const startAt = Math.max(ctx.currentTime + 0.02, playback.nextTime || 0);
+  if (playback.startAt === null) playback.startAt = startAt;
+  playback.nextTime = startAt + buf.duration;
+  playback.samples += samples.length;
+  playback.sampleRate = sampleRate;
+  state.sources.add(src);
+  src.onended = () => {
+    state.sources.delete(src);
+    if (!state.streamActive && state.sources.size === 0) {
+      pill("", "就绪");
+      status(state.playbackInfo ? "播放完成" : "");
+      updateProgress();
+      stopRaf();
+    }
+    refreshButtons();
+  };
+  src.start(startAt);
+  state.playbackInfo = playback;
+}
+
+function updateProgress() {
+  if (!state.playbackInfo || !state.audioCtx) return;
+  const pb = state.playbackInfo;
+  const duration = pb.samples / pb.sampleRate;
+  const elapsed = pb.startAt === null ? 0 : Math.max(0, Math.min(duration, state.audioCtx.currentTime - pb.startAt));
+  els.progressBar.style.width = (duration > 0 ? Math.min(100, (elapsed / duration) * 100) : 0).toFixed(1) + "%";
+  els.timeLabel.textContent = elapsed.toFixed(1) + " / " + duration.toFixed(2) + " s";
+  if (state.streamActive && state.utterance) {
+    const u = state.utterance;
+    els.statAudio.textContent = (u.receivedSamples / (u.sampleRate || 24000)).toFixed(2) + " s";
+  }
+}
+
+function startRaf() {
+  if (state.rafId) return;
+  const tick = () => {
+    updateProgress();
+    state.rafId = window.requestAnimationFrame(tick);
+  };
+  state.rafId = window.requestAnimationFrame(tick);
+}
+function stopRaf() {
+  if (state.rafId) window.cancelAnimationFrame(state.rafId);
+  state.rafId = 0;
+}
+
+async function handleAudioChunk(arrayBuffer) {
+  const u = state.utterance;
+  if (!u || !u.started || !state.streamActive) return;
+  const now = performance.now();
+  if (u.firstChunkMs === null) {
+    u.firstChunkMs = now - u.requestStart;
+    els.statClientFirst.textContent = ms(u.firstChunkMs);
+  }
+  // PCM16 sample alignment: keep any trailing odd byte and prepend it to the
+  // next frame so samples split across transport chunks are never shifted.
+  let bytes = new Uint8Array(arrayBuffer);
+  if (u.carry && u.carry.length) {
+    const merged = new Uint8Array(u.carry.length + bytes.length);
+    merged.set(u.carry, 0);
+    merged.set(bytes, u.carry.length);
+    bytes = merged;
+  }
+  if (bytes.length % 2) {
+    u.carry = bytes.slice(bytes.length - 1);
+    bytes = bytes.subarray(0, bytes.length - 1);
+  } else {
+    u.carry = null;
+  }
+  if (!bytes.length) return;
+  let int16;
+  try {
+    int16 = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2);
+  } catch (_) {
+    return;
+  }
+  if (!int16.length) return;
+  const f32 = new Float32Array(int16.length);
+  for (let i = 0; i < int16.length; i++) f32[i] = int16[i] / 32768;
+  const rate = u.sampleRate || state.config.sample_rate || 24000;
+  u.chunks.push(f32);
+  u.receivedSamples += f32.length;
+  if (u.playback.startAt === null && state.audioCtx && state.audioCtx.state === "suspended") {
+    try { await state.audioCtx.resume(); } catch (_) {}
+  }
+  scheduleSamples(f32, rate, u.playback);
+  state.playbackInfo = u.playback;
+  els.statAudio.textContent = (u.receivedSamples / rate).toFixed(2) + " s";
+  if (u.firstChunkMs !== null) {
+    status("正在接收并播放…");
+    pill("rec", "播放中");
+  }
+  refreshButtons();
+}
+
+/* ---------- websocket ---------- */
+
+function connectWs() {
+  if (state.reconnectTimer) {
+    clearTimeout(state.reconnectTimer);
+    state.reconnectTimer = null;
+  }
+  if (state.ws && (state.ws.readyState === WebSocket.OPEN || state.ws.readyState === WebSocket.CONNECTING)) return;
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  let sock;
+  try {
+    sock = new WebSocket(proto + "//" + location.host + "/");
+  } catch (err) {
+    notice("无法连接本地服务：" + err.message, "err");
+    return;
+  }
+  sock.binaryType = "arraybuffer";
+  state.ws = sock;
+  pill("load", "连接中");
+  notice("正在连接本地服务…");
+
+  sock.onopen = () => {
+    if (state.ws !== sock) return;
+    pill("", "等待配置");
+  };
+
+  sock.onmessage = (event) => {
+    if (state.ws !== sock) return;
+    if (typeof event.data === "string") {
+      let msg;
+      try { msg = JSON.parse(event.data); } catch (_) { return; }
+      handleMessage(msg);
+    } else if (event.data instanceof ArrayBuffer) {
+      handleAudioChunk(event.data);
+    }
+  };
+
+  sock.onclose = () => {
+    if (state.ws !== sock) return;
+    state.ws = null;
+    if (state.streamActive) {
+      state.streamActive = false;
+      state.utterance = null;
+      stopSources();
+      stopRaf();
+    }
+    pill("err", "连接已断开");
+    notice("本地服务连接已断开，正在重连…", "err");
+    refreshButtons();
+    state.reconnectTimer = setTimeout(connectWs, 1500);
+  };
+
+  sock.onerror = () => {
+    if (state.ws === sock && sock.readyState !== WebSocket.OPEN) {
+      notice("无法连接本地服务，请确认 tools/tts_demo_server.py 正在运行。", "err");
+    }
+  };
+}
+
+function requestLocalModel(modelId) {
+  if (!wsOpen()) return;
+  state.modelLoading = true;
+  state.localModelReady = false;
+  state.localModelInfo = null;
+  updateVoices();
+  pill("load", "加载模型…");
+  status("正在加载本地模型 " + modelId + " …");
+  refreshButtons();
+  try {
+    state.ws.send(JSON.stringify({ type: "load_model", provider: "local", model: modelId || "" }));
+  } catch (err) {
+    state.modelLoading = false;
+    state.localModelReady = false;
+    pill("err", "模型加载失败");
+    status(String(err));
+    refreshButtons();
+  }
+}
+
+function ensureLocalModel() {
+  const p = selectedProvider();
+  if (!p || p.id !== "local") {
+    state.modelLoading = false;
+    return;
+  }
+  const mid = selectedModelId();
+  if (state.localModelInfo && state.localModelInfo.model === mid) {
+    state.localModelReady = true;
+    state.modelLoading = false;
+    return;
+  }
+  const models = Array.isArray(p.models) ? p.models : [];
+  if (p.voices && p.voices.length && (!models.length || mid === p.default_model)) {
+    const m = models.find((x) => x.id === mid);
+    state.localModelInfo = {
+      provider: "local",
+      model: mid,
+      name: m ? m.name : "local",
+      model_type: m ? m.type : "local",
+      sample_rate: state.config.sample_rate,
+      voices: p.voices,
+      default_voice: p.default_voice,
+    };
+    state.localModelReady = true;
+    state.modelLoading = false;
+    updateVoices();
+    refreshButtons();
+    return;
+  }
+  requestLocalModel(mid);
+}
+
+function applyConfig(msg) {
+  state.config = msg;
+  state.localModelInfo = null;
+  state.localModelReady = false;
+  state.modelLoading = false;
+  els.provider.innerHTML = "";
+  for (const p of msg.providers || []) {
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = p.available ? p.label : (p.label + "（不可用：" + (p.reason || "未配置") + "）");
+    opt.disabled = !p.available;
+    els.provider.appendChild(opt);
+  }
+  els.provider.value = msg.default_provider || (msg.providers || [])[0]?.id || "";
+  els.provider.disabled = false;
+
+  populateLocalModels(selectedProvider());
+  updateVoices();
+  els.voice.disabled = false;
+
+  els.example.innerHTML = "";
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "选择示例…";
+  els.example.appendChild(placeholder);
+  for (const s of msg.samples || []) {
+    const opt = document.createElement("option");
+    opt.value = s.text;
+    opt.textContent = s.text;
+    els.example.appendChild(opt);
+  }
+  els.example.disabled = false;
+
+  const deepseek = (msg.providers || []).find((p) => p.id === "deepseek");
+  const local = (msg.providers || []).find((p) => p.id === "local");
+  if (deepseek && !deepseek.available && local && local.available) {
+    const switchHint = local.models && local.models.length > 1
+      ? "支持在「本地模型」下拉切换模型（首次切换需加载 1–2 秒），"
+      : "";
+    notice("未设置 DEEPSEEK_API_KEY：可使用「本地 CPU TTS」离线合成（sherpa-onnx，" + switchHint + "首音与总时长取决于模型和 CPU），或使用测试音排查播放链路。", "warn");
+  } else if (deepseek && !deepseek.available) {
+    notice("未设置 DEEPSEEK_API_KEY：当前只能使用「测试音」离线占位提供方（只发声调，不是语音）。设置环境变量或在启动时加 --local-model-dir / 放置本地模型即可使用本地 CPU TTS。", "warn");
+  } else {
+    notice("就绪：选择提供方和音色，输入文本后点击「合成并播放」。DeepSeek TTS 为云端流式合成（需要 DEEPSEEK_API_KEY）；本地 CPU TTS 支持多模型下拉切换（首次切换需加载 1–2 秒）。");
+  }
+  if (!els.text.value && msg.samples && msg.samples.length) {
+    els.text.value = msg.samples[0].text;
+  }
+  if (msg.max_text_chars) els.text.maxLength = msg.max_text_chars;
+  const selected = selectedProvider();
+  if (selected && selected.id === "local") {
+    ensureLocalModel();
+  } else {
+    pill("", "就绪");
+  }
+  refreshButtons();
+}
+
+function matchesRequest(msg) {
+  const u = state.utterance;
+  if (!u) return false;
+  if (!msg.req_id) return true;
+  return msg.req_id === u.id;
+}
+
+function handleMessage(msg) {
+  switch (msg.type) {
+    case "config":
+      applyConfig(msg);
+      break;
+    case "model_loading": {
+      if (msg.provider !== "local") break;
+      const p = selectedProvider();
+      if (!p || p.id !== "local") break;
+      if (msg.model && msg.model !== selectedModelId()) break;
+      state.modelLoading = true;
+      state.localModelReady = false;
+      pill("load", "加载模型…");
+      status("正在加载本地模型 " + (msg.model || "") + " …");
+      refreshButtons();
+      break;
+    }
+    case "model_info": {
+      if (msg.provider !== "local") break;
+      const p = selectedProvider();
+      if (!p || p.id !== "local") break;
+      if (msg.model && msg.model !== selectedModelId()) break;
+      state.localModelInfo = msg;
+      state.localModelReady = true;
+      state.modelLoading = false;
+      updateVoices();
+      const englishOnly = ["supertonic", "pocket", "kitten"];
+      const isEnglishOnly = englishOnly.includes(msg.model_type);
+      if (isEnglishOnly) {
+        const samples = state.config.samples || [];
+        const cur = els.text.value.trim();
+        const isKnownNonEn = samples.some((s) => s.language !== "en" && s.text === cur);
+        if (!cur || isKnownNonEn) {
+          const en = samples.find((s) => s.language === "en");
+          if (en) els.text.value = en.text;
+        }
+      }
+      status(
+        "模型已加载：" + (msg.name || msg.model) + " · " +
+        msg.model_type + " · " + msg.sample_rate + " Hz · " +
+        msg.num_speakers + " 个说话人" +
+        (isEnglishOnly ? "（该模型主要面向英文）" : "")
+      );
+      if (!state.streamActive) pill("", "就绪");
+      refreshButtons();
+      break;
+    }
+    case "start": {
+      const u = state.utterance;
+      if (!u || (msg.req_id && msg.req_id !== u.id)) return;
+      u.started = true;
+      u.provider = msg.provider || u.provider;
+      u.voice = msg.voice || u.voice;
+      u.model = msg.model || u.model || null;
+      u.sampleRate = msg.sample_rate || u.sampleRate;
+      u.connectMs = msg.connect_ms;
+      u.transport = msg.transport || null;
+      if (msg.note) u.note = msg.note;
+      if (u.provider === "local" && u.model) {
+        const p = selectedProvider();
+        const m = p && Array.isArray(p.models) ? p.models.find((x) => x.id === u.model) : null;
+        if (m) u.modelName = m.name;
+        else if (state.localModelInfo && state.localModelInfo.model === u.model) u.modelName = state.localModelInfo.name;
+        else if (u.model !== "local") u.modelName = u.model;
+      }
+      status((msg.note ? msg.note + "，" : "已连接，") + "等待首块音频…");
+      pill("load", "合成中…");
+      break;
+    }
+    case "done": {
+      const u = state.utterance;
+      if (!u || (msg.req_id && msg.req_id !== u.id)) return;
+      state.streamActive = false;
+      const m = msg.metrics || {};
+      els.statServerFirst.textContent = ms(m.first_audio_ms);
+      els.statAudible.textContent = ms(m.audible_ttfa_ms);
+      els.statTotal.textContent = ms(m.total_ms);
+      els.statAudio.textContent = secs(m.audio_ms);
+      els.statRtf.textContent = rtf(m.rtf);
+      u.metrics = m;
+      u.done = true;
+      const receivedAudio = u.receivedSamples / (u.sampleRate || 24000);
+      status("合成完成 · 接收 " + receivedAudio.toFixed(2) + " s 音频 · " + u.chunks.length + " 块");
+      if (state.sources.size > 0) pill("rec", "播放中");
+      else {
+        pill("", "就绪");
+        stopRaf();
+      }
+      if (m.audible === false) {
+        pill("err", "无音频输出");
+        status("合成完成，但没有可听音频");
+      }
+      addHistory(u);
+      refreshButtons();
+      break;
+    }
+    case "error": {
+      if (msg.req_id && state.utterance && msg.req_id !== state.utterance.id) return;
+      if (!msg.req_id && state.modelLoading) {
+        state.modelLoading = false;
+        state.localModelReady = false;
+        state.localModelInfo = null;
+        pill("err", "模型加载失败");
+        status(msg.message || "模型加载失败");
+        refreshButtons();
+        break;
+      }
+      state.streamActive = false;
+      if (state.utterance) state.utterance.done = true;
+      pill("err", "合成失败");
+      status(msg.message || "未知错误");
+      if (state.sources.size === 0) stopRaf();
+      refreshButtons();
+      break;
+    }
+    case "stopped": {
+      if (msg.req_id && state.utterance && msg.req_id !== state.utterance.id) return;
+      if (state.streamActive) {
+        state.streamActive = false;
+        state.utterance = null;
+        stopSources();
+        stopRaf();
+        pill("", "就绪");
+        status("已停止");
+        refreshButtons();
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+/* ---------- actions ---------- */
+
+function stopAll(notifyServer, quiet) {
+  if (notifyServer && wsOpen()) {
+    try { state.ws.send(JSON.stringify({ type: "stop" })); } catch (_) {}
+  }
+  state.streamActive = false;
+  state.utterance = null;
+  stopSources();
+  stopRaf();
+  if (!quiet) {
+    pill("", "就绪");
+    status("已停止");
+    els.progressBar.style.width = "0%";
+    els.timeLabel.textContent = "0.0 / 0.0 s";
+  }
+  refreshButtons();
+}
+
+function speak() {
+  if (!wsOpen() || !state.config) return;
+  const text = els.text.value.trim();
+  if (!text) {
+    pill("err", "请输入文本");
+    status("合成文本不能为空");
+    return;
+  }
+  const provider = els.provider.value;
+  if (provider === "local" && !state.localModelReady) return;
+  const voice = els.voice.value || state.config.default_voice || "stella";
+  const model = provider === "local" ? selectedModelId() : null;
+  if (state.streamActive || state.sources.size > 0) stopAll(true, true);
+  const info0 = provider === "local" ? currentLocalInfo() : null;
+  const rateGuess = provider === "moss"
+    ? 48000
+    : ((info0 && info0.sample_rate) || state.config.sample_rate || 24000);
+  ensureAudio(rateGuess);
+  resetStats();
+  setCurrentText(text);
+  state.reqCounter += 1;
+  const id = Date.now().toString(36) + "-" + state.reqCounter;
+  state.utterance = {
+    id, provider, voice, text, model,
+    sampleRate: rateGuess,
+    requestStart: performance.now(),
+    firstChunkMs: null,
+    receivedSamples: 0,
+    chunks: [],
+    carry: null,
+    started: false,
+    done: false,
+    metrics: null,
+    connectMs: null,
+    modelName: null,
+    playback: { startAt: null, nextTime: 0, samples: 0, sampleRate: rateGuess },
+  };
+  if (provider === "local") {
+    const info = currentLocalInfo();
+    if (info) state.utterance.modelName = info.name || null;
+  }
+  state.playbackInfo = null;
+  state.streamActive = true;
+  pill("load", "合成中…");
+  status("已发送请求，等待服务端建立连接…");
+  els.statClientFirst.textContent = "—";
+  startRaf();
+  refreshButtons();
+  try {
+    state.ws.send(JSON.stringify({ type: "speak", req_id: id, provider, voice, text, model }));
+  } catch (err) {
+    state.streamActive = false;
+    state.utterance = null;
+    pill("err", "发送失败");
+    status(String(err));
+    stopRaf();
+    refreshButtons();
+  }
+}
+
+function replay(entry) {
+  if (state.streamActive || state.sources.size > 0) stopAll(true, true);
+  const rate = entry.sampleRate || 24000;
+  const ctx = ensureAudio(rate);
+  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  const total = entry.chunks.reduce((acc, c) => acc + c.length, 0);
+  if (!total) return;
+  const all = new Float32Array(total);
+  let off = 0;
+  for (const c of entry.chunks) {
+    all.set(c, off);
+    off += c.length;
+  }
+  resetStats();
+  els.statClientFirst.textContent = ms(entry.clientFirstMs);
+  els.statServerFirst.textContent = ms(entry.metrics.first_audio_ms);
+  els.statAudible.textContent = ms(entry.metrics.audible_ttfa_ms);
+  els.statTotal.textContent = ms(entry.metrics.total_ms);
+  els.statAudio.textContent = secs(entry.metrics.audio_ms);
+  els.statRtf.textContent = rtf(entry.metrics.rtf);
+  setCurrentText(entry.text);
+  status("重播 · " + entry.provider + (entry.provider === "tone" ? "" : " / " + entry.voice));
+  pill("rec", "重播中");
+  const playback = { startAt: null, nextTime: 0, samples: 0, sampleRate: rate };
+  scheduleSamples(all, rate, playback);
+  state.playbackInfo = playback;
+  startRaf();
+  refreshButtons();
+}
+
+function addHistory(u) {
+  const m = u.metrics || {};
+  const entry = {
+    text: u.text,
+    provider: u.provider,
+    voice: u.voice,
+    model: u.model || null,
+    modelName: u.modelName || null,
+    transport: u.transport || null,
+    clientFirstMs: u.firstChunkMs,
+    metrics: m,
+    chunks: u.chunks.slice(),
+    sampleRate: u.sampleRate || 24000,
+  };
+  state.history.unshift(entry);
+  if (state.history.length > 50) state.history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  els.history.innerHTML = "";
+  els.emptyHistory.style.display = state.history.length ? "none" : "";
+  state.history.forEach((entry, index) => {
+    const li = document.createElement("li");
+    const top = document.createElement("div");
+    top.className = "top";
+    const txt = document.createElement("div");
+    txt.className = "txt";
+    txt.textContent = entry.text;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "replay";
+    btn.textContent = "重播";
+    btn.disabled = entry.chunks.length === 0;
+    btn.addEventListener("click", () => replay(entry));
+    top.appendChild(txt);
+    top.appendChild(btn);
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const m = entry.metrics;
+    const modelPart = entry.model && entry.model !== "local"
+      ? " · " + (entry.modelName || entry.model)
+      : "";
+    const providerLabel = entry.provider === "tone"
+      ? "测试音（非语音）"
+      : entry.provider === "local"
+        ? ("本地 CPU TTS" + modelPart + " · " + entry.voice)
+        : entry.provider === "moss"
+          ? ("MOSS-TTS-Nano · " + entry.voice)
+          : entry.provider === "m5"
+            ? ("M5-TTS-50M · " + entry.voice)
+            : ("DeepSeek · " + entry.voice);
+    const transportLabel = entry.transport === "http"
+      ? "HTTP POST 流式"
+      : entry.transport === "websocket"
+        ? "WebSocket"
+        : entry.transport === "onnx"
+          ? "ONNX 流式"
+          : null;
+    const parts = [
+      providerLabel,
+      ...(transportLabel ? [transportLabel] : []),
+      "浏览器首音 " + ms(entry.clientFirstMs),
+      "服务端首音 " + ms(m.first_audio_ms),
+      "可听 TTFA " + ms(m.audible_ttfa_ms),
+      "总流时长 " + ms(m.total_ms),
+      "音频 " + secs(m.audio_ms),
+      "RTF " + rtf(m.rtf),
+    ];
+    if (m.leading_silence_ms !== null && m.leading_silence_ms !== undefined) {
+      parts.push("前导静音 " + ms(m.leading_silence_ms));
+    }
+    if (m.connect_ms !== null && m.connect_ms !== undefined) {
+      parts.push("建连 " + ms(m.connect_ms));
+    }
+    parts.push("块数 " + entry.chunks.length);
+    meta.textContent = parts.join(" · ");
+    li.appendChild(top);
+    li.appendChild(meta);
+    els.history.appendChild(li);
+  });
+}
+
+/* ---------- wiring ---------- */
+
+els.btnSpeak.addEventListener("click", () => {
+  if (!wsOpen() || !state.config) return;
+  if (state.streamActive) return;
+  speak();
+});
+els.btnStop.addEventListener("click", () => stopAll(true, false));
+els.btnClear.addEventListener("click", () => {
+  state.history = [];
+  renderHistory();
+  refreshButtons();
+});
+els.provider.addEventListener("change", () => {
+  const p = selectedProvider();
+  populateLocalModels(p);
+  state.localModelInfo = null;
+  state.localModelReady = false;
+  state.modelLoading = false;
+  updateVoices();
+  if (p && p.id === "local") {
+    ensureLocalModel();
+  } else {
+    pill("", "就绪");
+    status("");
+  }
+  refreshButtons();
+});
+els.localModel.addEventListener("change", () => {
+  state.localModelInfo = null;
+  state.localModelReady = false;
+  state.modelLoading = false;
+  updateVoices();
+  ensureLocalModel();
+  refreshButtons();
+});
+els.text.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    if (!els.btnSpeak.disabled) speak();
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !els.btnStop.disabled) stopAll(true, false);
+});
+els.example.addEventListener("change", () => {
+  if (els.example.value) {
+    els.text.value = els.example.value;
+    els.text.focus();
+  }
+});
+
+renderHistory();
+refreshButtons();
+connectWs();
+</script>
+</body>
+</html>

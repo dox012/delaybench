@@ -60,9 +60,24 @@ def _accuracy_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _streaming_summary(records: list[dict[str, Any]]) -> dict[str, Any] | None:
+    rows = [r["streaming"] for r in records if isinstance(r.get("streaming"), dict)]
+    if not rows:
+        return None
+    return {
+        "n": len(rows),
+        "with_first_text": sum(1 for s in rows if s.get("first_text_ms") is not None),
+        "first_text_ms": summarize(s.get("first_text_ms") for s in rows),
+        "eos_to_final_ms": summarize(s.get("eos_to_final_ms") for s in rows),
+        "compute_ms": summarize(s.get("compute_ms") for s in rows),
+        "rtf": summarize(s.get("rtf") for s in rows),
+        "partial_updates": summarize(s.get("partial_updates") for s in rows),
+    }
+
+
 def _asr_group(records: list[dict[str, Any]]) -> dict[str, Any]:
     ok = [r for r in records if r.get("ok")]
-    return {
+    group = {
         "n": len(records),
         "ok": len(ok),
         "errors": len(records) - len(ok),
@@ -70,6 +85,10 @@ def _asr_group(records: list[dict[str, Any]]) -> dict[str, Any]:
         "audio_ms": summarize(r.get("audio_ms") for r in ok),
         "accuracy": _accuracy_summary(records),
     }
+    streaming = _streaming_summary(ok)
+    if streaming is not None:
+        group["streaming"] = streaming
+    return group
 
 
 def _summarize_asr(
@@ -168,16 +187,17 @@ async def run_asr(
             try:
                 result = await adapter.transcribe(wavs[probe.id])
                 scored = score_accuracy(probe.expected, result.text, probe.language)
-                records.append(
-                    {
-                        **base,
-                        "ok": True,
-                        "latency_ms": result.latency_ms,
-                        "text": result.text,
-                        "expected": probe.expected,
-                        **scored,
-                    }
-                )
+                record = {
+                    **base,
+                    "ok": True,
+                    "latency_ms": result.latency_ms,
+                    "text": result.text,
+                    "expected": probe.expected,
+                    **scored,
+                }
+                if result.streaming:
+                    record["streaming"] = result.streaming
+                records.append(record)
             except Exception as exc:
                 records.append(
                     {

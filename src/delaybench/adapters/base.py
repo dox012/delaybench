@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 
 class DelayBenchError(RuntimeError):
@@ -14,6 +14,7 @@ class DelayBenchError(RuntimeError):
 class ASRResult:
     text: str
     latency_ms: float
+    streaming: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)

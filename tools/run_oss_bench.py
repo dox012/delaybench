@@ -85,7 +85,9 @@ def model_files_present(model: dict, probes: list) -> bool:
     model = dict(model)
     # X-ASR local-only entry: one encoder per chunk size is enough to infer names
     # when explicit file names are absent.
-    base = ROOT / model["dir"]
+    base = Path(model["dir"])
+    if not base.is_absolute():
+        base = ROOT / base
     names = [model.get(k) for k in ("tokens", "encoder", "decoder", "joiner", "model")]
     return all(name is None or (base / name).exists() for name in names)
 
@@ -104,7 +106,9 @@ def read_wav(path: Path) -> tuple[np.ndarray, int]:
 
 def build_recognizer(model: dict, threads: int, provider: str = "cpu"):
     sh = _ensure_sherpa(provider)
-    base = ROOT / model["dir"]
+    base = Path(model["dir"])
+    if not base.is_absolute():
+        base = ROOT / base
     kind = model["kind"]
     common = dict(
         tokens=str(base / model["tokens"]),

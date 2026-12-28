@@ -92,9 +92,13 @@ def test_cli_missing_key_returns_2(tmp_path, monkeypatch, capsys):
         '[[probe]]\nid = "one"\ncategory = "short"\nexpected = "你好。"\naudio = "one.wav"\n',
         encoding="utf-8",
     )
+    empty_config = tmp_path / "empty.toml"
+    empty_config.write_text("[deepseek]\napi_key = \"\"\n", encoding="utf-8")
     code = main(
         [
             "asr",
+            "--config",
+            str(empty_config),
             "--probes",
             str(probes_toml),
             "--audio-dir",
@@ -109,6 +113,52 @@ def test_cli_missing_key_returns_2(tmp_path, monkeypatch, capsys):
     )
     assert code == 2
     assert "DEEPSEEK_API_KEY" in capsys.readouterr().err
+
+
+def test_cli_sherpa_requires_model_dir(tmp_path, capsys):
+    code = main(
+        [
+            "asr",
+            "--provider",
+            "sherpa-onnx",
+            "--probes",
+            str(ROOT / "probes" / "asr.toml"),
+            "--audio-dir",
+            str(ROOT / "probes" / "audio" / "asr"),
+            "--repeats",
+            "1",
+            "--out",
+            str(tmp_path / "x.json"),
+            "--md",
+            str(tmp_path / "x.md"),
+        ]
+    )
+    assert code == 2
+    assert "--model-dir" in capsys.readouterr().err
+
+
+def test_cli_sherpa_missing_model_dir_path(tmp_path, capsys):
+    code = main(
+        [
+            "asr",
+            "--provider",
+            "sherpa-onnx",
+            "--probes",
+            str(ROOT / "probes" / "asr.toml"),
+            "--audio-dir",
+            str(ROOT / "probes" / "audio" / "asr"),
+            "--model-dir",
+            str(tmp_path / "no-such-model"),
+            "--repeats",
+            "1",
+            "--out",
+            str(tmp_path / "x.json"),
+            "--md",
+            str(tmp_path / "x.md"),
+        ]
+    )
+    assert code == 2
+    assert "model directory not found" in capsys.readouterr().err
 
 
 def test_cli_list_probes(capsys):

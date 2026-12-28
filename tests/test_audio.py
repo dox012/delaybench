@@ -4,7 +4,12 @@ import wave
 
 import pytest
 
-from delaybench.audio import TTSStreamMeter, leading_silence_ms, wav_info
+from delaybench.audio import (
+    TTSStreamMeter,
+    leading_silence_ms,
+    read_wav_mono_float32,
+    wav_info,
+)
 
 
 def _pcm(samples: list[int]) -> bytes:
@@ -34,6 +39,27 @@ def test_wav_info():
 def test_wav_info_rejects_garbage():
     with pytest.raises(ValueError):
         wav_info(b"not a wav")
+
+
+def test_read_wav_mono_float32_normalizes_samples():
+    rate, samples = read_wav_mono_float32(
+        _wav_bytes(rate=16_000, samples=[0, 16384, -16384])
+    )
+    assert rate == 16_000
+    assert samples == [0.0, 0.5, -0.5]
+
+
+def test_read_wav_mono_float32_rejects_stereo_and_garbage():
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(16_000)
+        w.writeframes(_pcm([0, 0, 0, 0]))
+    with pytest.raises(ValueError, match="mono"):
+        read_wav_mono_float32(buf.getvalue())
+    with pytest.raises(ValueError, match="WAV"):
+        read_wav_mono_float32(b"not a wav")
 
 
 def test_leading_silence():

@@ -85,6 +85,74 @@ def _asr_curve_section(payload: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _asr_streaming_section(payload: dict[str, Any]) -> list[str]:
+    overall = payload["summary"]["overall"]
+    st = overall.get("streaming")
+    if not st:
+        return []
+    first = st["first_text_ms"]
+    eos = st["eos_to_final_ms"]
+    compute = st["compute_ms"]
+    rtf = st["rtf"]
+    updates = st["partial_updates"]
+    lines = [
+        "## Streaming measurements",
+        "",
+        "Audio is fed to the recognizer in real-time paced chunks. `First text` runs "
+        "from the start of audio to the first non-empty partial result (or the final "
+        "transcript if no partial appeared before the end). `EOS → final` runs from "
+        "the end of the real audio feed to the final transcript, including tail "
+        "flush and final decode; it is the `latency_ms` used in the curve above. "
+        "`Decode` is wall time inside decode calls and `RTF` is decode time divided "
+        "by audio duration. First-text latency is bounded below by the model's "
+        "built-in chunk size.",
+        "",
+        "| Metric | P50 | P95 | Mean |",
+        "|---|---:|---:|---:|",
+        f"| First text ({st['with_first_text']}/{st['n']} trials) | "
+        f"{_ms(first['p50_ms'])} ms | {_ms(first['p95_ms'])} ms | {_ms(first['mean_ms'])} ms |",
+        f"| EOS → final | {_ms(eos['p50_ms'])} ms | {_ms(eos['p95_ms'])} ms | "
+        f"{_ms(eos['mean_ms'])} ms |",
+        f"| Decode compute | {_ms(compute['p50_ms'])} ms | {_ms(compute['p95_ms'])} ms | "
+        f"{_ms(compute['mean_ms'])} ms |",
+        f"| Decode RTF | {_num(rtf['p50_ms'], 3)} | {_num(rtf['p95_ms'], 3)} | "
+        f"{_num(rtf['mean_ms'], 3)} |",
+        f"| Partial updates | {_num(updates['p50_ms'], 1)} | {_num(updates['p95_ms'], 1)} | "
+        f"{_num(updates['mean_ms'], 1)} |",
+        "",
+    ]
+
+    rows: list[tuple[float, str, dict[str, Any], dict[str, Any]]] = []
+    for probe_id, group in payload["summary"].get("by_probe", {}).items():
+        probe_st = group.get("streaming")
+        if not probe_st:
+            continue
+        audio_s = (group.get("audio_ms", {}).get("p50_ms") or 0.0) / 1000.0
+        rows.append((audio_s, probe_id, group, probe_st))
+    rows.sort(key=lambda row: (row[0], row[1]))
+    if rows:
+        lines += [
+            "### Streaming per probe",
+            "",
+            "| Probe | Audio s | Trials | First text P50 ms | First text P95 ms | "
+            "EOS → final P50 ms | EOS → final P95 ms | Decode P50 ms | RTF P50 |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+        for audio_s, probe_id, group, probe_st in rows:
+            pf = probe_st["first_text_ms"]
+            pe = probe_st["eos_to_final_ms"]
+            pc = probe_st["compute_ms"]
+            pr = probe_st["rtf"]
+            lines.append(
+                f"| {probe_id} | {audio_s:.2f} | {group['n']} | "
+                f"{_ms(pf['p50_ms'])} | {_ms(pf['p95_ms'])} | "
+                f"{_ms(pe['p50_ms'])} | {_ms(pe['p95_ms'])} | "
+                f"{_ms(pc['p50_ms'])} | {_num(pr['p50_ms'], 3)} |"
+            )
+        lines.append("")
+    return lines
+
+
 def _asr_overall(payload: dict[str, Any]) -> list[str]:
     overall = payload["summary"]["overall"]
     lat = overall["latency_ms"]
@@ -218,13 +286,25 @@ def to_markdown(payload: dict[str, Any]) -> str:
         "",
     ]
     if track == "asr":
-        body = _asr_curve_section(payload) + _asr_overall(payload)
-        body += [
-            "Latency is measured from the start of the ASR request until the full "
-            "transcript returns. Error rate is CER for CJK references and WER for "
-            "space-separated languages.",
-            "",
-        ]
+        body = (
+            _asr_curve_section(payload)
+            + _asr_streaming_section(payload)
+            + _asr_overall(payload)
+        )
+        if payload["summary"]["overall"].get("streaming"):
+            body += [
+                "For streaming runs, `latency_ms` is measured from the end of the "
+                "audio feed until the final transcript returns. Error rate is CER "
+                "for CJK references and WER for space-separated languages.",
+                "",
+            ]
+        else:
+            body += [
+                "Latency is measured from the start of the ASR request until the final "
+                "transcript returns. Error rate is CER for CJK references and WER for "
+                "space-separated languages.",
+                "",
+            ]
     elif track == "tts":
         body = _tts_overall(payload) + _tts_curve_sections(payload)
         body += [

@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DelayBench · 语音识别（麦克风）</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --ink: #18212f;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --accent: #2563eb;
+    --accent-soft: #e8f0fe;
+    --ok: #16a34a;
+    --ok-soft: #e7f6ec;
+    --warn: #d97706;
+    --warn-soft: #fdf3e2;
+    --err: #dc2626;
+    --err-soft: #fdecec;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 28px 20px 56px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  header img { width: 44px; height: 44px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .2px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 160px; }
+  .field.grow { flex: 1 1 260px; }
+  label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  select {
+    appearance: none;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 8px 30px 8px 11px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    width: 100%;
+    cursor: pointer;
+  }
+  select:disabled { opacity: .55; cursor: not-allowed; background-color: #f8fafc; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; align-items: center; }
+  button {
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 10px;
+    padding: 10px 18px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background .12s, opacity .12s, border-color .12s;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+  .btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+  .btn-ghost:hover:not(:disabled) { border-color: #cbd5e1; background: #f8fafc; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 13px; font-weight: 600;
+    padding: 5px 12px; border-radius: 999px;
+    background: #eef2f7; color: var(--muted);
+    margin-left: auto;
+  }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+  .pill.rec { background: var(--ok-soft); color: var(--ok); }
+  .pill.rec .dot { background: var(--ok); animation: pulse 1.1s ease-in-out infinite; }
+  .pill.load { background: var(--warn-soft); color: var(--warn); }
+  .pill.load .dot { background: var(--warn); animation: pulse 1.1s ease-in-out infinite; }
+  .pill.err { background: var(--err-soft); color: var(--err); }
+  .pill.err .dot { background: var(--err); }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
+  .live-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; gap: 12px; }
+  .live-head h2, .history h2 { font-size: 14px; margin: 0; color: var(--muted); font-weight: 600; letter-spacing: .3px; }
+  .live-text {
+    min-height: 104px;
+    font-size: 25px;
+    line-height: 1.5;
+    font-weight: 500;
+    padding: 14px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #fbfcfe;
+    word-break: break-word;
+    transition: border-color .2s, background .2s;
+  }
+  .live-text.recording { border-color: #bfd4fb; background: #f8fbff; }
+  .live-text .placeholder { color: #9aa7b8; font-size: 16px; font-weight: 400; }
+  .live-text .caret {
+    display: inline-block; width: 2px; height: 1em; margin-left: 3px;
+    background: var(--accent); vertical-align: -0.12em;
+    animation: blink 1s steps(2, start) infinite;
+  }
+  @keyframes blink { to { visibility: hidden; } }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+  .stat { background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  .stat .k { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .3px; }
+  .stat .v { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .stat .v small { font-size: 11px; font-weight: 500; color: var(--muted); }
+  .history-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .link-btn { border: 0; background: none; color: var(--accent); padding: 2px 4px; font-size: 12px; font-weight: 600; }
+  .link-btn:hover:not(:disabled) { text-decoration: underline; }
+  .sentences { list-style: none; margin: 0; padding: 0; }
+  .sentences li {
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-top: 8px;
+    background: #fff;
+  }
+  .sentences .txt { font-size: 17px; font-weight: 500; word-break: break-word; }
+  .sentences .meta { font-size: 12px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .empty { color: #94a3b8; font-size: 13px; padding: 10px 2px 2px; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.7; margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .note b { color: #475569; font-weight: 600; }
+  .note code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
+  .notice {
+    font-size: 13px;
+    color: var(--muted);
+    background: #eef2f7;
+    border-radius: 10px;
+    padding: 9px 12px;
+    margin-bottom: 16px;
+    line-height: 1.6;
+  }
+  .notice.warn { background: var(--warn-soft); color: #92400e; }
+  .notice.err { background: var(--err-soft); color: #991b1b; }
+  @media (max-width: 640px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .live-text { font-size: 20px; min-height: 88px; }
+    .pill { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/favicon.ico" alt="">
+    <div>
+      <h1>DelayBench · 语音识别（麦克风）</h1>
+      <div class="sub">一个麦克风输入 · 可切换本地流式 sherpa-onnx / DeepSeek ASR 云端</div>
+    </div>
+  </header>
+
+  <div id="notice" class="notice">正在加载配置…</div>
+
+  <section class="card">
+    <div class="controls">
+      <div class="field grow">
+        <label for="provider">识别引擎</label>
+        <select id="provider" disabled><option>加载中…</option></select>
+      </div>
+      <div class="field grow" id="modelField">
+        <label for="model">本地流式模型</label>
+        <select id="model" disabled><option>加载中…</option></select>
+      </div>
+      <div class="field" style="min-width:150px">
+        <label for="device">麦克风</label>
+        <select id="device"><option value="">默认麦克风</option></select>
+      </div>
+      <div class="field" id="threadsField" style="min-width:130px">
+        <label for="threads">CPU 线程</label>
+        <select id="threads">
+          <option value="1">1 线程（最省 CPU）</option>
+          <option value="2">2 线程</option>
+          <option value="4" selected>4 线程（推荐）</option>
+        </select>
+      </div>
+    </div>
+    <div class="buttons">
+      <button id="btnStart" class="btn-primary" type="button" disabled>开始说话</button>
+      <button id="btnFinish" class="btn-ghost" type="button" disabled>结束本句</button>
+      <button id="btnStop" class="btn-ghost" type="button" disabled>停止</button>
+      <span id="pill" class="pill"><span class="dot"></span><span id="pillText">未连接</span></span>
+    </div>
+    <p class="note" id="modeNote"><b>使用说明：</b>点击「开始说话」并允许麦克风权限后直接说话。本地流式会在说话过程中实时更新文字，DeepSeek ASR 为一次性接口，会在点击「结束本句」后返回完整转写和延迟。</p>
+  </section>
+
+  <section class="card">
+    <div class="live-head">
+      <h2>识别文本</h2>
+      <span id="liveHint" class="sub"></span>
+    </div>
+    <div id="liveText" class="live-text"><span class="placeholder">点击「开始说话」，对着麦克风说话…</span></div>
+    <div class="stats">
+      <div class="stat"><div class="k" id="stat1Label">首字延迟</div><div class="v" id="stat1Value">—</div></div>
+      <div class="stat"><div class="k" id="stat2Label">最近一块解码</div><div class="v" id="stat2Value">—</div></div>
+      <div class="stat"><div class="k" id="stat3Label">算力 RTF</div><div class="v" id="stat3Value">—</div></div>
+      <div class="stat"><div class="k" id="stat4Label">本句音频</div><div class="v" id="stat4Value">—</div></div>
+    </div>
+  </section>
+
+  <section class="card history">
+    <div class="history-head">
+      <h2>已确认句子</h2>
+      <button id="btnClear" class="link-btn" type="button" disabled>清空</button>
+    </div>
+    <ul id="sentences" class="sentences"></ul>
+    <div id="emptyHistory" class="empty">还没有确认的句子。说完一句后点击「结束本句」。</div>
+  </section>
+</div>
+
+<script>
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  notice: $("notice"), provider: $("provider"), model: $("model"), device: $("device"),
+  threads: $("threads"), modelField: $("modelField"), threadsField: $("threadsField"),
+  btnStart: $("btnStart"), btnFinish: $("btnFinish"), btnStop: $("btnStop"),
+  pill: $("pill"), pillText: $("pillText"), liveHint: $("liveHint"), liveText: $("liveText"),
+  stat1Label: $("stat1Label"), stat1Value: $("stat1Value"),
+  stat2Label: $("stat2Label"), stat2Value: $("stat2Value"),
+  stat3Label: $("stat3Label"), stat3Value: $("stat3Value"),
+  stat4Label: $("stat4Label"), stat4Value: $("stat4Value"),
+  sentences: $("sentences"), emptyHistory: $("emptyHistory"), btnClear: $("btnClear"),
+  modeNote: $("modeNote"),
+};
+
+const config = {
+  local: { models: [], default: null, default_threads: 4 },
+  deepseek: { available: false, reason: "", probes: [] },
+};
+const state = {
+  ui: "idle", // idle | loading | recording | finishing | transcribing
+  finishing: false,
+  provider: "local",
+  ws: null,
+  wsConnecting: null,
+  wsSeq: 0,
+  pendingDeepseek: new Map(),
+  captureCtx: null,
+  mediaStream: null,
+  worklet: null,
+  sink: null,
+  captureMode: null, // local | deepseek
+  deepseekChunks: [],
+  deepseekSamples: 0,
+  deepseekStart: 0,
+  deepseekTimer: null,
+};
+
+/* ---------- UI helpers ---------- */
+
+function setPill(kind, text) {
+  els.pill.className = "pill" + (kind ? " " + kind : "");
+  els.pillText.textContent = text;
+}
+function notice(text, cls) {
+  els.notice.className = "notice" + (cls ? " " + cls : "");
+  els.notice.textContent = text;
+}
+function ms(v, digits = 0) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+  return Number(v).toFixed(digits) + " ms";
+}
+function secs(v) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+  return (Number(v) / 1000).toFixed(2) + " s";
+}
+function setStatus(text) { els.liveHint.textContent = text || ""; }
+
+function setLiveText(text, placeholder, caret = false) {
+  els.liveText.innerHTML = "";
+  if (!text) {
+    const span = document.createElement("span");
+    span.className = "placeholder";
+    span.textContent = placeholder || "点击「开始说话」，对着麦克风说话…";
+    els.liveText.appendChild(span);
+    return;
+  }
+  els.liveText.appendChild(document.createTextNode(text));
+  if (caret) {
+    const c = document.createElement("span");
+    c.className = "caret";
+    els.liveText.appendChild(c);
+  }
+}
+
+function resetStats() {
+  els.stat1Value.textContent = "—";
+  els.stat2Value.textContent = "—";
+  els.stat3Value.textContent = "—";
+  els.stat4Value.textContent = "—";
+}
+
+function setStatLabels(provider) {
+  if (provider === "local") {
+    els.stat1Label.textContent = "首字延迟";
+    els.stat2Label.textContent = "最近一块解码";
+    els.stat3Label.textContent = "算力 RTF";
+    els.stat4Label.textContent = "本句音频";
+  } else {
+    els.stat1Label.textContent = "识别延迟";
+    els.stat2Label.textContent = "音频时长";
+    els.stat3Label.textContent = "延迟 / 音频";
+    els.stat4Label.textContent = "服务";
+  }
+}
+
+function refreshButtons() {
+  const idle = state.ui === "idle";
+  const localModels = config.local.models || [];
+  const hasLocal = localModels.length > 0;
+  const hasDeepseek = !!config.deepseek.available;
+  const providerOk = state.provider === "local" ? hasLocal : hasDeepseek;
+  const localMode = state.provider === "local";
+  els.provider.disabled = !idle;
+  els.device.disabled = !idle;
+  els.model.disabled = !idle || !localMode;
+  els.threads.disabled = !idle || !localMode;
+  els.modelField.style.display = localMode ? "" : "none";
+  els.threadsField.style.display = localMode ? "" : "none";
+  els.btnStart.disabled = !idle || !providerOk;
+  els.btnFinish.disabled = !(state.ui === "recording") || state.finishing;
+  els.btnStop.disabled = idle || state.ui === "transcribing";
+  els.btnClear.disabled = !els.sentences.children.length;
+  els.liveText.classList.toggle("recording", state.ui === "recording");
+}
+
+/* ---------- WebSocket ---------- */
+
+function connectWs() {
+  if (state.ws && state.ws.readyState === WebSocket.OPEN) return Promise.resolve(state.ws);
+  if (state.wsConnecting) return state.wsConnecting;
+  state.wsConnecting = new Promise((resolve, reject) => {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    let sock;
+    try {
+      sock = new WebSocket(proto + "//" + location.host + "/");
+    } catch (err) {
+      state.wsConnecting = null;
+      reject(err);
+      return;
+    }
+    sock.binaryType = "arraybuffer";
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        state.wsConnecting = null;
+        try { sock.close(); } catch (_) {}
+        reject(new Error("连接服务超时"));
+      }
+    }, 8000);
+    sock.onopen = () => {
+      settled = true;
+      clearTimeout(timer);
+      state.wsConnecting = null;
+      state.ws = sock;
+      resolve(sock);
+    };
+    sock.onmessage = (event) => {
+      if (typeof event.data !== "string") return;
+      let msg;
+      try { msg = JSON.parse(event.data); } catch (_) { return; }
+      if (msg.type === "deepseek_result") {
+        const pending = state.pendingDeepseek.get(msg.request_id);
+        if (pending) {
+          state.pendingDeepseek.delete(msg.request_id);
+          clearTimeout(pending.timer);
+          pending.resolve(msg.result || { ok: false, error: "空结果" });
+        }
+        return;
+      }
+      handleServerMessage(msg);
+    };
+    sock.onerror = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        state.wsConnecting = null;
+        reject(new Error("无法连接本地服务"));
+      }
+    };
+    sock.onclose = () => {
+      if (state.ws === sock) state.ws = null;
+      for (const pending of state.pendingDeepseek.values()) {
+        clearTimeout(pending.timer);
+        pending.reject(new Error("连接已断开"));
+      }
+      state.pendingDeepseek.clear();
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        state.wsConnecting = null;
+        reject(new Error("无法连接本地服务"));
+      }
+      onWsClosed();
+    };
+  });
+  return state.wsConnecting;
+}
+
+function sendDeepseekAudio(wavBytes) {
+  const bytes = new Uint8Array(wavBytes);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  const b64 = btoa(binary);
+  return connectWs().then((sock) => new Promise((resolve, reject) => {
+    const rid = "ds-" + (++state.wsSeq);
+    const timer = setTimeout(() => {
+      state.pendingDeepseek.delete(rid);
+      reject(new Error("识别请求超时"));
+    }, 120000);
+    state.pendingDeepseek.set(rid, { resolve, reject, timer });
+    try {
+      sock.send(JSON.stringify({ type: "deepseek_audio", request_id: rid, audio_b64: b64 }));
+    } catch (err) {
+      state.pendingDeepseek.delete(rid);
+      clearTimeout(timer);
+      reject(err);
+    }
+  }));
+}
+
+function onWsClosed() {
+  stopCapture();
+  clearDeepseekTimer();
+  if (state.ui !== "idle") {
+    state.ui = "idle";
+    state.finishing = false;
+    setPill("err", "连接已断开");
+    setStatus("");
+    setLiveText("", "点击「开始说话」，对着麦克风说话…");
+    refreshButtons();
+  }
+}
+
+/* ---------- microphone capture ---------- */
+
+const WORKLET_CODE = `
+class CaptureProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.ratio = sampleRate / 16000;
+    this.frameSize = 1600;
+    this.buf = [];
+    this.need = Math.ceil(this.frameSize * this.ratio) + 1;
+    this.drop = Math.max(1, Math.floor(this.frameSize * this.ratio));
+  }
+  process(inputs) {
+    const input = inputs[0] && inputs[0][0];
+    if (input) {
+      for (let i = 0; i < input.length; i++) this.buf.push(input[i]);
+    }
+    while (this.buf.length >= this.need) {
+      const out = new Int16Array(this.frameSize);
+      for (let j = 0; j < this.frameSize; j++) {
+        const p = j * this.ratio;
+        const i0 = Math.floor(p);
+        const frac = p - i0;
+        const s = this.buf[i0] * (1 - frac) + this.buf[i0 + 1] * frac;
+        const c = s < -1 ? -1 : (s > 1 ? 1 : s);
+        out[j] = c < 0 ? Math.round(c * 32768) : Math.round(c * 32767);
+      }
+      this.buf.splice(0, this.drop);
+      this.port.postMessage(out.buffer, [out.buffer]);
+    }
+    return true;
+  }
+}
+registerProcessor("capture-processor", CaptureProcessor);
+`;
+
+async function startCapture(mode) {
+  const audio = {
+    channelCount: 1,
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+  };
+  if (els.device.value) audio.deviceId = { exact: els.device.value };
+  state.mediaStream = await navigator.mediaDevices.getUserMedia({ audio });
+  state.captureCtx = new AudioContext({ sampleRate: 16000 });
+  if (state.captureCtx.state === "suspended") await state.captureCtx.resume();
+  const blob = new Blob([WORKLET_CODE], { type: "application/javascript" });
+  const url = URL.createObjectURL(blob);
+  try { await state.captureCtx.audioWorklet.addModule(url); }
+  finally { URL.revokeObjectURL(url); }
+  const src = state.captureCtx.createMediaStreamSource(state.mediaStream);
+  state.worklet = new AudioWorkletNode(state.captureCtx, "capture-processor");
+  state.captureMode = mode;
+  state.worklet.port.onmessage = (event) => {
+    if (mode === "local") {
+      if (state.ui === "recording" && state.ws && state.ws.readyState === WebSocket.OPEN) {
+        state.ws.send(event.data);
+      }
+      return;
+    }
+    if (mode === "deepseek" && state.ui === "recording") {
+      const pcm = new Int16Array(event.data);
+      state.deepseekChunks.push(pcm);
+      state.deepseekSamples += pcm.length;
+      els.stat2Value.textContent = (state.deepseekSamples / 16000).toFixed(1) + " s";
+    }
+  };
+  state.sink = state.captureCtx.createGain();
+  state.sink.gain.value = 0;
+  src.connect(state.worklet);
+  state.worklet.connect(state.sink);
+  state.sink.connect(state.captureCtx.destination);
+  await refreshDevices();
+}
+
+function stopCapture() {
+  if (state.worklet) {
+    try { state.worklet.port.onmessage = null; state.worklet.disconnect(); } catch (_) {}
+    state.worklet = null;
+  }
+  if (state.sink) {
+    try { state.sink.disconnect(); } catch (_) {}
+    state.sink = null;
+  }
+  if (state.mediaStream) {
+    state.mediaStream.getTracks().forEach((t) => t.stop());
+    state.mediaStream = null;
+  }
+  if (state.captureCtx) {
+    state.captureCtx.close().catch(() => {});
+    state.captureCtx = null;
+  }
+  state.captureMode = null;
+}
+
+async function refreshDevices() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  let inputs = [];
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    inputs = devices.filter((d) => d.kind === "audioinput");
+  } catch (_) { return; }
+  if (!inputs.length) return;
+  const current = els.device.value;
+  els.device.innerHTML = "";
+  const def = document.createElement("option");
+  def.value = "";
+  def.textContent = "默认麦克风";
+  els.device.appendChild(def);
+  inputs.forEach((d, i) => {
+    const opt = document.createElement("option");
+    opt.value = d.deviceId;
+    opt.textContent = d.label || ("麦克风 " + (i + 1));
+    els.device.appendChild(opt);
+  });
+  if ([...els.device.options].some((o) => o.value === current)) els.device.value = current;
+}
+
+function clearDeepseekTimer() {
+  if (state.deepseekTimer) {
+    clearInterval(state.deepseekTimer);
+    state.deepseekTimer = null;
+  }
+}
+
+function encodeWav(chunks, sampleRate) {
+  let total = 0;
+  for (const c of chunks) total += c.length;
+  const buffer = new ArrayBuffer(44 + total * 2);
+  const view = new DataView(buffer);
+  const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + total * 2, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, total * 2, true);
+  let offset = 44;
+  const out = new Uint8Array(buffer);
+  for (const c of chunks) {
+    out.set(new Uint8Array(c.buffer, c.byteOffset, c.byteLength), offset);
+    offset += c.byteLength;
+  }
+  return buffer;
+}
+
+/* ---------- sentence history ---------- */
+
+function appendSentence(text, metaParts) {
+  const t = (text || "").trim();
+  if (!t) return;
+  const li = document.createElement("li");
+  const txt = document.createElement("div");
+  txt.className = "txt";
+  txt.textContent = t;
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  meta.textContent = metaParts.join(" · ");
+  li.appendChild(txt);
+  li.appendChild(meta);
+  els.sentences.insertBefore(li, els.sentences.firstChild);
+  els.emptyHistory.style.display = "none";
+  refreshButtons();
+}
+
+/* ---------- local streaming flow ---------- */
+
+function handleServerMessage(msg) {
+  switch (msg.type) {
+    case "status":
+      if (msg.state === "loading") {
+        setPill("load", "加载模型中…");
+        setStatus("首次使用该模型需要几秒加载到内存");
+      }
+      break;
+    case "ready":
+      onLocalReady();
+      break;
+    case "partial":
+      if (state.provider !== "local" || state.ui !== "recording") break;
+      setLiveText(msg.text, "正在聆听…", true);
+      if (msg.first_partial_ms !== null && msg.first_partial_ms !== undefined) {
+        els.stat1Value.textContent = Math.round(msg.first_partial_ms) + " ms";
+      }
+      if (msg.decode_ms !== null && msg.decode_ms !== undefined) {
+        els.stat2Value.textContent = msg.decode_ms.toFixed(0) + " ms";
+      }
+      if (msg.rtf !== null && msg.rtf !== undefined) {
+        els.stat3Value.textContent = msg.rtf.toFixed(3);
+      }
+      if (msg.audio_ms !== null && msg.audio_ms !== undefined) {
+        els.stat4Value.innerHTML = (msg.audio_ms / 1000).toFixed(1) + " <small>s</small>";
+      }
+      setStatus("识别中…（更新 " + msg.updates + " 次）");
+      break;
+    case "final": {
+      if (state.provider !== "local") break;
+      state.finishing = false;
+      const text = (msg.text || "").trim();
+      const parts = [
+        "本地流式",
+        "收尾 " + ms(msg.flush_ms),
+        "更新 " + msg.updates + " 次",
+        "音频 " + (msg.audio_ms / 1000).toFixed(1) + " s",
+      ];
+      if (msg.first_partial_ms !== null && msg.first_partial_ms !== undefined) {
+        parts.push("首字 " + Math.round(msg.first_partial_ms) + " ms");
+      }
+      if (msg.rtf !== null && msg.rtf !== undefined) parts.push("RTF " + msg.rtf.toFixed(3));
+      if (text) appendSentence(text, parts);
+      resetStats();
+      if (state.ui === "recording" || state.ui === "finishing") {
+        state.ui = "recording";
+        setPill("rec", "录音中");
+        setLiveText("", "正在聆听…请开始下一句", true);
+        setStatus(text ? ("已确认上一句（收尾 " + ms(msg.flush_ms) + "），继续说话…")
+                       : ("本句未识别到文字（收尾 " + ms(msg.flush_ms) + "）"));
+      }
+      refreshButtons();
+      break;
+    }
+    case "error":
+      clearDeepseekTimer();
+      stopCapture();
+      state.ui = "idle";
+      state.finishing = false;
+      setPill("err", msg.message || "发生错误");
+      setStatus("");
+      setLiveText("", "点击「开始说话」，对着麦克风说话…");
+      refreshButtons();
+      break;
+    default:
+      break;
+  }
+}
+
+async function onLocalReady() {
+  setStatus("正在打开麦克风…");
+  try {
+    await startCapture("local");
+  } catch (err) {
+    stopCapture();
+    try { if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify({ type: "stop" })); } catch (_) {}
+    state.ui = "idle";
+    setPill("err", "麦克风不可用：" + (err && err.message ? err.message : err));
+    refreshButtons();
+    return;
+  }
+  state.ui = "recording";
+  state.finishing = false;
+  resetStats();
+  setStatLabels("local");
+  setLiveText("", "正在聆听…请开始说话", true);
+  setPill("rec", "录音中");
+  setStatus("请开始说话，识别结果会实时出现");
+  refreshButtons();
+}
+
+/* ---------- DeepSeek flow ---------- */
+
+async function startDeepseekRecording() {
+  state.ui = "loading";
+  refreshButtons();
+  setPill("load", "准备录音…");
+  setStatus("连接本地服务…");
+  try {
+    await connectWs();
+    await startCapture("deepseek");
+  } catch (err) {
+    stopCapture();
+    state.ui = "idle";
+    setPill("err", "麦克风或服务不可用：" + (err && err.message ? err.message : err));
+    refreshButtons();
+    return;
+  }
+  state.deepseekChunks = [];
+  state.deepseekSamples = 0;
+  state.deepseekStart = performance.now();
+  state.ui = "recording";
+  state.finishing = false;
+  resetStats();
+  setStatLabels("deepseek");
+  els.stat4Value.textContent = "DeepSeek";
+  els.stat2Value.textContent = "0.0 s";
+  setLiveText("", "正在录音… 点击「结束本句」后由 DeepSeek 识别", true);
+  setPill("rec", "录音中");
+  setStatus("正在录音…说完后点击「结束本句」");
+  clearDeepseekTimer();
+  state.deepseekTimer = setInterval(() => {
+    if (state.ui === "recording") {
+      const elapsed = ((performance.now() - state.deepseekStart) / 1000).toFixed(1);
+      setStatus("正在录音 " + elapsed + " s…说完后点击「结束本句」");
+    }
+  }, 200);
+  refreshButtons();
+}
+
+async function finishDeepseekRecording() {
+  if (state.ui !== "recording" || state.finishing) return;
+  state.finishing = true;
+  clearDeepseekTimer();
+  stopCapture();
+  if (!state.deepseekSamples) {
+    state.ui = "idle";
+    state.finishing = false;
+    setPill("err", "没有录到音频");
+    setStatus("请检查麦克风权限后重试");
+    refreshButtons();
+    return;
+  }
+  const chunks = state.deepseekChunks;
+  const samples = state.deepseekSamples;
+  state.deepseekChunks = [];
+  state.deepseekSamples = 0;
+  const wav = encodeWav(chunks, 16000);
+  state.ui = "transcribing";
+  setPill("load", "识别中…");
+  setStatus("正在发送给 DeepSeek ASR（音频 " + (samples / 16000).toFixed(1) + " s）…");
+  setLiveText("", "识别中…");
+  refreshButtons();
+  try {
+    const res = await sendDeepseekAudio(wav);
+    if (state.ui !== "transcribing") return;
+    if (!res || !res.ok) {
+      throw new Error((res && res.error) || "DeepSeek 识别失败");
+    }
+    const text = (res.text || "").trim();
+    if (text) setLiveText(text, "", false);
+    else setLiveText("", "(空转写)");
+    els.stat1Value.textContent = ms(res.latency_ms, 1);
+    els.stat2Value.textContent = secs(res.audio_ms);
+    els.stat3Value.textContent = res.audio_ms > 0 ? (res.latency_ms / res.audio_ms).toFixed(3) : "—";
+    els.stat4Value.textContent = "DeepSeek";
+    setPill("", "完成");
+    setStatus("识别完成（DeepSeek ASR）");
+    const parts = [
+      "DeepSeek ASR",
+      "延迟 " + ms(res.latency_ms, 1),
+      "音频 " + secs(res.audio_ms),
+    ];
+    if (res.audio_ms > 0) parts.push("延迟/音频 " + (res.latency_ms / res.audio_ms).toFixed(3));
+    if (text) appendSentence(text, parts);
+  } catch (err) {
+    if (state.ui === "transcribing") {
+      setPill("err", "识别失败");
+      setStatus(err && err.message ? err.message : String(err));
+      setLiveText("", "识别失败");
+    }
+  } finally {
+    state.finishing = false;
+    if (state.ui === "transcribing") state.ui = "idle";
+    refreshButtons();
+  }
+}
+
+/* ---------- actions ---------- */
+
+async function onStart() {
+  if (state.ui !== "idle") return;
+  const provider = els.provider.value;
+  state.provider = provider;
+  setStatLabels(provider);
+  resetStats();
+  if (provider === "deepseek") {
+    await startDeepseekRecording();
+    return;
+  }
+  if (!(config.local.models || []).length) return;
+  state.ui = "loading";
+  refreshButtons();
+  setPill("load", "连接中…");
+  setStatus("");
+  try {
+    const sock = await connectWs();
+    sock.send(JSON.stringify({
+      type: "start",
+      model: els.model.value,
+      threads: Number(els.threads.value) || 4,
+    }));
+    setPill("load", "加载模型中…");
+  } catch (err) {
+    state.ui = "idle";
+    refreshButtons();
+    setPill("err", "无法开始：" + (err && err.message ? err.message : err));
+  }
+}
+
+function onFinish() {
+  if (state.ui !== "recording" || state.finishing) return;
+  if (state.provider === "deepseek") {
+    finishDeepseekRecording();
+    return;
+  }
+  state.finishing = true;
+  state.ui = "finishing";
+  refreshButtons();
+  setStatus("正在收尾…");
+  try {
+    state.ws.send(JSON.stringify({ type: "finish" }));
+  } catch (_) {
+    state.finishing = false;
+    state.ui = "recording";
+    refreshButtons();
+  }
+}
+
+function onStop() {
+  if (state.ui === "idle") return;
+  clearDeepseekTimer();
+  if (state.provider === "local" && state.ws && state.ws.readyState === WebSocket.OPEN) {
+    try { state.ws.send(JSON.stringify({ type: "stop" })); } catch (_) {}
+  }
+  stopCapture();
+  state.deepseekChunks = [];
+  state.deepseekSamples = 0;
+  state.finishing = false;
+  state.ui = "idle";
+  resetStats();
+  setLiveText("", "点击「开始说话」，对着麦克风说话…");
+  setPill("", "就绪");
+  setStatus("");
+  refreshButtons();
+}
+
+function onProviderChange() {
+  state.provider = els.provider.value;
+  resetStats();
+  setStatLabels(state.provider);
+  setLiveText("", "点击「开始说话」，对着麦克风说话…");
+  setStatus("");
+  setPill("", "就绪");
+  if (state.provider === "deepseek") {
+    els.modeNote.innerHTML = "<b>DeepSeek ASR：</b>云端一次性接口——点击「开始说话」开始录音，点击「结束本句」上传整段 WAV 并返回完整转写和端到端延迟（非流式，无 partial）。key 从 delaybench.toml 读取，不会发送到浏览器。";
+  } else {
+    els.modeNote.innerHTML = "<b>本地流式 ASR：</b>本机 CPU + sherpa-onnx（模型来自 <code>models/</code> 或缓存 X-ASR），说话时实时更新 partial 文本；点击「结束本句」确认并继续听下一句。音频不离开本机。";
+  }
+  refreshButtons();
+}
+
+/* ---------- init ---------- */
+
+async function loadConfig() {
+  try {
+    const resp = await fetch("/api/config", { cache: "no-store" });
+    const cfg = await resp.json();
+    config.local = cfg.local || { models: [], default: null, default_threads: 4 };
+    config.deepseek = cfg.deepseek || { available: false, reason: "未配置", probes: [] };
+    const localModels = config.local.models || [];
+    const localOk = localModels.length > 0;
+    const deepseekOk = !!config.deepseek.available;
+    els.provider.innerHTML = "";
+    if (localOk) {
+      const opt = document.createElement("option");
+      opt.value = "local";
+      opt.textContent = "本地流式 ASR（sherpa-onnx，CPU）";
+      els.provider.appendChild(opt);
+    }
+    if (deepseekOk) {
+      const opt = document.createElement("option");
+      opt.value = "deepseek";
+      opt.textContent = "DeepSeek ASR（云端，一次性）";
+      els.provider.appendChild(opt);
+    }
+    if (!localOk && !deepseekOk) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "没有可用的识别引擎";
+      els.provider.appendChild(opt);
+      const reasons = [];
+      if (!localOk) reasons.push("本地模型未找到（models/）");
+      if (!deepseekOk) reasons.push("DeepSeek：" + (config.deepseek.reason || "未配置 key"));
+      notice("没有可用的 ASR 引擎：" + reasons.join("；"), "warn");
+    } else {
+      els.provider.value = localOk ? "local" : "deepseek";
+      const parts = [];
+      if (localOk) parts.push("本地流式模型 " + localModels.length + " 个");
+      if (deepseekOk) {
+        const src = config.deepseek.credential_source ? (config.deepseek.credential_source === "environment" ? "环境变量" : "配置文件") : "";
+        parts.push("DeepSeek ASR 可用" + (src ? "（" + src + "）" : ""));
+      } else {
+        parts.push("DeepSeek ASR 不可用（" + (config.deepseek.reason || "未配置 key") + "）");
+      }
+      notice("就绪：" + parts.join(" · ") + "。");
+    }
+    els.model.innerHTML = "";
+    for (const m of localModels) {
+      const opt = document.createElement("option");
+      opt.value = m.id;
+      const langs = (m.langs || []).join("+");
+      opt.textContent = (m.name || m.id) + (langs ? " · " + langs : "");
+      els.model.appendChild(opt);
+    }
+    if (localModels.length) {
+      const def = config.local.default || localModels[0].id;
+      els.model.value = localModels.some((m) => m.id === def) ? def : localModels[0].id;
+    }
+    if (config.local.default_threads) {
+      const t = String(config.local.default_threads);
+      if ([...els.threads.options].some((o) => o.value === t)) els.threads.value = t;
+    }
+    state.provider = els.provider.value || "local";
+    setStatLabels(state.provider);
+    els.provider.disabled = false;
+    onProviderChange();
+    if (deepseekOk) connectWs().catch(() => {});
+  } catch (err) {
+    notice("无法加载配置：" + (err && err.message ? err.message : err), "err");
+    setPill("err", "加载失败");
+  }
+}
+
+els.btnStart.addEventListener("click", onStart);
+els.btnFinish.addEventListener("click", onFinish);
+els.btnStop.addEventListener("click", onStop);
+els.provider.addEventListener("change", onProviderChange);
+els.btnClear.addEventListener("click", () => {
+  els.sentences.innerHTML = "";
+  els.emptyHistory.style.display = "";
+  refreshButtons();
+});
+if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+  refreshDevices();
+  navigator.mediaDevices.addEventListener("devicechange", () => {
+    if (state.ui === "idle") refreshDevices();
+  });
+}
+window.addEventListener("beforeunload", () => {
+  stopCapture();
+  clearDeepseekTimer();
+  if (state.ws) { try { state.ws.close(); } catch (_) {} }
+});
+
+refreshButtons();
+loadConfig();
+</script>
+</body>
+</html>

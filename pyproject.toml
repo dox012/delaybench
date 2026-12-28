@@ -30,6 +30,22 @@ dependencies = [
 dev = [
     "pytest>=8",
 ]
+sherpa = [
+    "numpy>=1.26",
+    "sherpa-onnx>=1.13",
+]
+moss = [
+    "numpy>=1.26",
+    "onnxruntime>=1.20",
+    "sentencepiece>=0.2",
+]
+m5 = [
+    "numpy>=1.26",
+    "onnxruntime>=1.20",
+    "scipy>=1.11",
+    "soundfile>=0.12",
+    "tokenizers>=0.20,<1",
+]
 
 [project.scripts]
 delaybench = "delaybench.cli:main"
