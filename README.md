@@ -122,6 +122,24 @@ python tools/run_oss_bench.py && python tools/run_oss_offline.py
 python tools/build_leaderboard.py
 ```
 
+### Live microphone demo (CPU, local)
+
+`tools/live_demo_server.py` serves a single-page UI at
+`http://127.0.0.1:8765/` that captures the microphone in the browser, resamples
+to 16 kHz mono PCM in 100 ms chunks and streams it over WebSocket to a local
+sherpa-onnx `OnlineRecognizer`. Partial transcripts update while you speak;
+「结束本句」 flushes the utterance into the confirmed list. Audio never leaves
+the machine.
+
+```bash
+python tools/live_demo_server.py            # default model: zipformer-multilingual-2025-02-10
+python tools/live_demo_server.py --port 8765 --model zipformer-zh-14M-2023-02-23
+```
+
+The model dropdown lists every streaming model whose files are already under
+`models/`; switching models loads on demand and caches the recognizer. A
+browser on `http://127.0.0.1` may use the microphone without HTTPS.
+
 ## Metrics
 
 ### ASR
